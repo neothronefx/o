@@ -1,0 +1,2783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Isometric Pixel-Art Mansion Office — 3D Clay Simulation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #161822;
+      font-family: 'Inter', sans-serif;
+    }
+    .font-pixel {
+      font-family: 'Press Start 2P', monospace;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+    /* Custom Pixelated Glass Panel */
+    .pixel-panel {
+      background: rgba(20, 23, 34, 0.86);
+      backdrop-filter: blur(8px);
+      border: 2px solid #4c5678;
+      box-shadow: 0 6px 0 rgba(10, 12, 18, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .pixel-btn {
+      transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease;
+      border: 2px solid #3f4865;
+      box-shadow: 0 3px 0 #11131c;
+    }
+    .pixel-btn:hover {
+      border-color: #7c8ec4;
+      background-color: rgba(65, 76, 112, 0.65);
+    }
+    .pixel-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #11131c;
+    }
+    .pixel-btn-active {
+      background-color: #3b82f6 !important;
+      border-color: #93c5fd !important;
+      color: #ffffff !important;
+    }
+    /* Custom Scrollbar for Roster */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 18, 26, 0.5); }
+    ::-webkit-scrollbar-thumb { background: #4c5678; border-radius: 3px; }
+  </style>
+</head>
+<body class="text-slate-100">
+  <!-- 3D Canvas Container -->
+  <div id="canvas-container" class="relative w-full h-full"></div>
+
+  <!-- Floating 2D Emotion / Speech Bubbles Overlay -->
+  <div id="bubbles-layer" class="pointer-events-none fixed inset-0 overflow-hidden z-10"></div>
+
+  <!-- Hover Tooltip -->
+  <div id="hover-tooltip" class="pointer-events-none fixed z-30 hidden px-3 py-1.5 rounded-md pixel-panel text-xs font-medium text-amber-200 shadow-lg">
+    <span id="tooltip-title" class="font-bold block text-white"></span>
+    <span id="tooltip-sub" class="text-[11px] text-slate-300"></span>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-box" class="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-40 opacity-0 transition-opacity duration-300">
+    <div class="pixel-panel px-4 py-2 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-2">
+      <span id="toast-icon">✨</span>
+      <span id="toast-text">Action triggered!</span>
+    </div>
+  </div>
+
+  <!-- TOP HUD BAR -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Brand & Clock -->
+    <div class="pixel-panel rounded-xl px-3.5 py-2.5 flex items-center gap-3 pointer-events-auto">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-slate-950 font-bold text-base shadow-inner">
+        🏢
+      </div>
+      <div>
+        <h1 class="font-pixel text-[10px] sm:text-xs text-amber-300 tracking-wide">PIXEL CLAY MANSION HQ</h1>
+        <div class="flex items-center gap-2 text-[11px] text-slate-300 mt-0.5">
+          <span id="sim-clock" class="font-mono text-emerald-300 font-semibold">09:30 AM</span>
+          <span>•</span>
+          <span id="sim-weather">☀️ Morning Breeze</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floor & Camera Controls -->
+    <div class="pixel-panel rounded-xl p-1.5 flex flex-wrap items-center gap-1.5 pointer-events-auto">
+      <button id="btn-floor-all" onclick="setFloorView('all')" class="pixel-btn pixel-btn-active rounded-lg px-2.5 py-1.5 text-xs font-semibold">
+        All Floors
+      </button>
+      <button id="btn-floor-1" onclick="setFloorView(1)" class="pixel-btn rounded-lg px-2.5 py-1.5 text-xs font-semibold bg-slate-800/80">
+        Floor 1
+      </button>
+      <button id="btn-floor-2" onclick="setFloorView(2)" class="pixel-btn rounded-lg px-2.5 py-1.5 text-xs font-semibold bg-slate-800/80">
+        Floor 2
+      </button>
+      <div class="h-5 w-[1px] bg-slate-600 mx-0.5"></div>
+      <button id="btn-pixel-mode" onclick="togglePixelMode()" class="pixel-btn pixel-btn-active rounded-lg px-2.5 py-1.5 text-xs font-semibold" title="Toggle Crisp Pixel-Art Resolution">
+        👾 Pixel Art: ON
+      </button>
+      <button id="btn-time-mode" onclick="cycleTimeOfDay()" class="pixel-btn rounded-lg px-2.5 py-1.5 text-xs font-semibold bg-slate-800/80" title="Switch Lighting">
+        🌅 Morning
+      </button>
+    </div>
+
+    <!-- Room Camera Presets -->
+    <div class="hidden xl:flex pixel-panel rounded-xl p-1.5 items-center gap-1 pointer-events-auto">
+      <span class="text-[11px] text-slate-400 px-2 font-semibold">VIEW:</span>
+      <button onclick="focusPreset('overview')" class="pixel-btn rounded-lg px-2 py-1 text-[11px] bg-slate-800/80">Overview</button>
+      <button onclick="focusPreset('reception')" class="pixel-btn rounded-lg px-2 py-1 text-[11px] bg-slate-800/80">Reception</button>
+      <button onclick="focusPreset('pantry')" class="pixel-btn rounded-lg px-2 py-1 text-[11px] bg-slate-800/80">Pantry & Play</button>
+      <button onclick="focusPreset('backyard')" class="pixel-btn rounded-lg px-2 py-1 text-[11px] bg-slate-800/80">Backyard</button>
+      <button onclick="focusPreset('offices2')" class="pixel-btn rounded-lg px-2 py-1 text-[11px] bg-slate-800/80">F2 Offices</button>
+      <button onclick="focusPreset('exec2')" class="pixel-btn rounded-lg px-2 py-1 text-[11px] bg-slate-800/80">Exec & Boardroom</button>
+    </div>
+  </header>
+
+  <!-- RIGHT / BOTTOM AVATAR INSPECTOR CARD (Shown when an avatar is selected) -->
+  <aside id="avatar-inspector" class="fixed right-3 top-20 z-20 w-72 sm:w-80 pixel-panel rounded-2xl p-4 hidden transition-all">
+    <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-700">
+      <div class="flex items-center gap-2.5">
+        <div id="insp-avatar-badge" class="w-11 h-11 rounded-xl flex items-center justify-center text-xl shadow-md border-2 border-white/20">
+          🧑
+        </div>
+        <div>
+          <h2 id="insp-name" class="font-bold text-sm text-white">Alex Rivera</h2>
+          <p id="insp-role" class="text-xs text-amber-300 font-medium">Lead Architect • Floor 2</p>
+          <span id="insp-mood" class="inline-block mt-1 px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">
+            😊 Happy & Productive
+          </span>
+        </div>
+      </div>
+      <button onclick="deselectAvatar()" class="text-slate-400 hover:text-white text-sm px-1.5 py-0.5 rounded">✕</button>
+    </div>
+
+    <!-- Current Activity -->
+    <div class="mt-3 bg-slate-900/70 rounded-xl p-2.5 border border-slate-700/70">
+      <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Current Activity</div>
+      <div id="insp-activity" class="text-xs font-semibold text-sky-300 mt-0.5">💻 Working on Department PC</div>
+    </div>
+
+    <!-- Needs Bars -->
+    <div class="mt-3 space-y-2 text-xs">
+      <div>
+        <div class="flex justify-between text-[11px] mb-0.5">
+          <span class="text-slate-300">⚡ Energy</span>
+          <span id="insp-energy-val" class="font-mono text-amber-300">85%</span>
+        </div>
+        <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+          <div id="insp-energy-bar" class="h-full bg-amber-400 transition-all duration-300" style="width: 85%"></div>
+        </div>
+      </div>
+      <div>
+        <div class="flex justify-between text-[11px] mb-0.5">
+          <span class="text-slate-300">☕ Hunger / Coffee</span>
+          <span id="insp-hunger-val" class="font-mono text-emerald-300">72%</span>
+        </div>
+        <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+          <div id="insp-hunger-bar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 72%"></div>
+        </div>
+      </div>
+      <div>
+        <div class="flex justify-between text-[11px] mb-0.5">
+          <span class="text-slate-300">💬 Social & Fun</span>
+          <span id="insp-social-val" class="font-mono text-pink-300">90%</span>
+        </div>
+        <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+          <div id="insp-social-bar" class="h-full bg-pink-400 transition-all duration-300" style="width: 90%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Follow Toggle -->
+    <div class="mt-3 flex items-center justify-between">
+      <button id="btn-follow-avatar" onclick="toggleFollowAvatar()" class="w-full pixel-btn rounded-lg py-1.5 text-xs font-semibold bg-indigo-600/80 hover:bg-indigo-500 text-white">
+        🎥 Follow Camera: OFF
+      </button>
+    </div>
+
+    <!-- Direct Commands -->
+    <div class="mt-3 pt-2.5 border-t border-slate-700">
+      <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1.5">Command Avatar To:</div>
+      <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+        <button onclick="commandSelectedAvatar('work')" class="pixel-btn rounded-lg py-1.5 px-2 bg-slate-800 text-left truncate">💻 Work at PC</button>
+        <button onclick="commandSelectedAvatar('coffee')" class="pixel-btn rounded-lg py-1.5 px-2 bg-slate-800 text-left truncate">☕ Brew Coffee</button>
+        <button onclick="commandSelectedAvatar('eat')" class="pixel-btn rounded-lg py-1.5 px-2 bg-slate-800 text-left truncate">🍽️ Pantry Dining</button>
+        <button onclick="commandSelectedAvatar('pingpong')" class="pixel-btn rounded-lg py-1.5 px-2 bg-slate-800 text-left truncate">🏓 Play Ping-Pong</button>
+        <button onclick="commandSelectedAvatar('gaming')" class="pixel-btn rounded-lg py-1.5 px-2 bg-slate-800 text-left truncate">🎮 Console Sofa</button>
+        <button onclick="commandSelectedAvatar('rest')" class="pixel-btn rounded-lg py-1.5 px-2 bg-slate-800 text-left truncate">😴 Nap / Rest</button>
+        <button onclick="commandSelectedAvatar('meeting')" class="pixel-btn rounded-lg py-1.5 px-2 bg-slate-800 text-left truncate">📊 Join Meeting</button>
+        <button onclick="commandSelectedAvatar('backyard')" class="pixel-btn rounded-lg py-1.5 px-2 bg-slate-800 text-left truncate">🌳 Backyard Park</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- BOTTOM AVATAR ROSTER & INTERACTION HINT -->
+  <footer class="fixed bottom-3 left-3 right-3 z-20 flex flex-col sm:flex-row items-center justify-between gap-2 pointer-events-none">
+    <!-- Avatar Quick-Select Bar -->
+    <div class="pixel-panel rounded-2xl p-1.5 flex items-center gap-1.5 overflow-x-auto max-w-full pointer-events-auto" id="avatar-roster">
+      <!-- Populated dynamically by JS -->
+    </div>
+
+    <!-- Controls Hint Pill -->
+    <div class="hidden md:flex pixel-panel rounded-xl px-3 py-2 text-[11px] text-slate-300 items-center gap-3 pointer-events-auto">
+      <span>🖱️ <b>Left-Drag:</b> Orbit</span>
+      <span>•</span>
+      <span><b>Right-Drag / Shift:</b> Pan</span>
+      <span>•</span>
+      <span><b>Scroll:</b> Zoom</span>
+      <span>•</span>
+      <span class="text-amber-300"><b>Click Avatars or Objects</b> to interact!</span>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * ============================================================================
+     * ISOMETRIC PIXEL-ART MANSION OFFICE — 3D CLAY SIMULATION
+     * ============================================================================
+     * Architectural Layout (Wide Rectangular 2-Story Building):
+     *   Building X: -26 to +26 (Width = 52 units)
+     *   Building Z: -13 to +13 (Depth = 26 units)
+     *   Backyard Park X: -26 to +26, Z: -27 to -13 (North exterior park)
+     *
+     *   FLOOR 1 (Y = 0):
+     *     - Central Horizontal Corridor: Z from -2.2 to +2.2 (X: -26 to +26)
+     *     - North-West (X: -26 to -9, Z: -13 to -2.2): Reception & Waiting Room (Curved desk, sofas, TV Dashboard / Notice Board)
+     *     - South-West (X: -26 to -9, Z: +2.2 to +13): Small Meeting Room (Oval table, 4 chairs, Projector Screen)
+     *     - North-Center (X: -9 to +7, Z: -13 to -2.2):
+     *         * Toilet / Restroom (X: -9 to -2.5)
+     *         * Backyard Exit/Entrance Hallway + Main Staircase to Floor 2 (X: -2.5 to +7)
+     *     - South-Center (X: -9 to +7, Z: +2.2 to +13): Pantry & Dining Room (Coffee machine, Dispenser, Fridge, Dining tables, Utensils)
+     *     - North-East (X: +7 to +26, Z: -13 to -2.2): Play Room (Ping-Pong table with animated ball, 2 Sofas, Game Console & TV)
+     *     - South-East (X: +7 to +26, Z: +2.2 to +13): Rest / Nap Room (2 Beds, Lounge Sofas, Armchairs, Lamps)
+     *
+     *   FLOOR 2 (Y = 5.4):
+     *     - Central Horizontal Corridor: Z from -2.2 to +2.2 (X: -26 to +26)
+     *     - Staircase Landing: X: +1.5 to +7, Z: -8 to -2.2
+     *     - North Wing (Z: -13 to -2.2):
+     *         * 4 Department Office Rooms:
+     *           1) Engineering Dept (X: -26 to -19.5)
+     *           2) Design Dept      (X: -19.5 to -13)
+     *           3) Product Dept     (X: -13 to -6.5)
+     *           4) Marketing Dept   (X: -6.5 to 0)
+     *         * Stairwell Opening & Hall (X: 0 to +7)
+     *         * Floor 2 Restroom / Toilet (X: +7 to +13.5)
+     *         * 5) Operations Dept  (X: +13.5 to +26) -> split into 2 offices (Ops & QA) so total = 7 Office Rooms!
+     *     - South Wing (Z: +2.2 to +13):
+     *         * 6) Finance Dept     (X: -26 to -18.5)
+     *         * 7) HR & Legal Dept  (X: -18.5 to -11)  --> Total = 7 Office Rooms!
+     *         * Executive Suite     (X: -11 to +5)
+     *         * Big Meeting Room    (X: +5 to +26)
+     */
+
+    // ============================================================================
+    // 1. GLOBAL STATE & SCENE SETUP
+    // ============================================================================
+    let scene, camera, renderer;
+    let floor1Group, floor2Group, exteriorGroup, dynamicGroup;
+    let pixelMode = true;
+    let currentFloorView = 'all'; // 'all', 1, 2
+    let timeOfDayIndex = 0; // 0 = Morning, 1 = Afternoon, 2 = Warm Night
+    let simMinutes = 9 * 60 + 30; // Start 09:30 AM
+
+    // Camera Orbit/Pan/Zoom state (Orthographic Isometric)
+    const camState = {
+      target: new THREE.Vector3(0, 2.5, -2),
+      desiredTarget: new THREE.Vector3(0, 2.5, -2),
+      azimuth: Math.PI / 4,      // 45 deg isometric angle
+      elevation: Math.atan(1 / Math.sqrt(2)), // True isometric ~35.26 deg
+      distance: 55,
+      zoom: 1.0,
+      desiredZoom: 1.0,
+      isDragging: false,
+      dragMode: 'orbit', // 'orbit' or 'pan'
+      prevMouse: { x: 0, y: 0 },
+      followAvatarId: null
+    };
+
+    // Interactive Objects Registry
+    const interactiveObjects = [];
+    const animatedProps = {
+      pingPongBall: null,
+      pingPongTime: 0,
+      pingPongActive: true,
+      coffeeSteam: [],
+      fountainWater: [],
+      tvScreens: [],
+      projectorScreens: [],
+      ceilingFans: []
+    };
+
+    // Waypoints & Activity Slots for AI Pathfinding
+    const activitySlots = {
+      work: [],
+      coffee: [],
+      eat: [],
+      pingpong: [],
+      gaming: [],
+      rest: [],
+      meeting: [],
+      backyard: [],
+      reception: []
+    };
+
+    // Avatars List
+    const avatars = [];
+    let selectedAvatarId = null;
+
+    // Raycasting
+    const raycaster = new THREE.Raycaster();
+    const mouseNDC = new THREE.Vector2();
+    let hoveredObject = null;
+
+    // ============================================================================
+    // 2. PROCEDURAL PIXEL-ART TEXTURE GENERATOR
+    // ============================================================================
+    const textureCache = {};
+
+    function createPixelTexture(key, width, height, drawFn) {
+      if (textureCache[key]) return textureCache[key];
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      drawFn(ctx, width, height);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      textureCache[key] = tex;
+      return tex;
+    }
+
+    function initProceduralTextures() {
+      // 1. Pixel Wood Planks
+      createPixelTexture('wood_floor', 32, 32, (ctx, w, h) => {
+        ctx.fillStyle = '#c89666';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#b58050';
+        ctx.fillRect(0, 7, w, 1);
+        ctx.fillRect(0, 15, w, 1);
+        ctx.fillRect(0, 23, w, 1);
+        ctx.fillRect(0, 31, w, 1);
+        ctx.fillStyle = '#d6a678';
+        ctx.fillRect(2, 2, 10, 2);
+        ctx.fillRect(18, 10, 11, 2);
+        ctx.fillRect(6, 18, 12, 2);
+        ctx.fillRect(20, 26, 9, 2);
+        ctx.fillStyle = '#9e6b3f';
+        ctx.fillRect(14, 0, 1, 8);
+        ctx.fillRect(4, 8, 1, 8);
+        ctx.fillRect(24, 16, 1, 8);
+        ctx.fillRect(11, 24, 1, 8);
+      });
+
+      // 2. Corridor Cream & Terracotta Checker Tile
+      createPixelTexture('corridor_tile', 32, 32, (ctx, w, h) => {
+        ctx.fillStyle = '#e8dfd1';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#d6c8b4';
+        ctx.fillRect(0, 0, 16, 16);
+        ctx.fillRect(16, 16, 16, 16);
+        ctx.fillStyle = '#bfb09b';
+        ctx.fillRect(0, 15, w, 1);
+        ctx.fillRect(15, 0, 1, h);
+        ctx.fillRect(0, 31, w, 1);
+        ctx.fillRect(31, 0, 1, h);
+      });
+
+      // 3. Bathroom / Kitchen Light Blue-White Tile
+      createPixelTexture('bath_tile', 16, 16, (ctx, w, h) => {
+        ctx.fillStyle = '#e2f1f8';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#cce4f0';
+        ctx.fillRect(0, 0, 8, 8);
+        ctx.fillRect(8, 8, 8, 8);
+        ctx.fillStyle = '#b0d0e0';
+        ctx.fillRect(0, 7, w, 1);
+        ctx.fillRect(7, 0, 1, h);
+      });
+
+      // 4. Office Carpet (Soft Slate Blue)
+      createPixelTexture('office_carpet', 16, 16, (ctx, w, h) => {
+        ctx.fillStyle = '#60718c';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#55657e';
+        for (let y = 0; y < h; y += 2) {
+          for (let x = (y % 4 === 0 ? 0 : 1); x < w; x += 2) {
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+        ctx.fillStyle = '#6d7f9c';
+        ctx.fillRect(3, 4, 1, 1);
+        ctx.fillRect(11, 12, 1, 1);
+      });
+
+      // 5. Executive Carpet (Rich Burgundy / Crimson)
+      createPixelTexture('exec_carpet', 16, 16, (ctx, w, h) => {
+        ctx.fillStyle = '#7c3646';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#6b2c3b';
+        ctx.fillRect(0, 0, 8, 8);
+        ctx.fillRect(8, 8, 8, 8);
+        ctx.fillStyle = '#944456';
+        ctx.fillRect(2, 2, 1, 1);
+        ctx.fillRect(10, 10, 1, 1);
+      });
+
+      // 6. Playroom / Restroom Warm Tatami / Cork Floor
+      createPixelTexture('warm_carpet', 16, 16, (ctx, w, h) => {
+        ctx.fillStyle = '#93a87e';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#849970';
+        ctx.fillRect(0, 0, 16, 1);
+        ctx.fillRect(0, 8, 16, 1);
+        ctx.fillRect(8, 0, 1, 8);
+        ctx.fillRect(0, 8, 1, 8);
+      });
+
+      // 7. Backyard Pixel Grass
+      createPixelTexture('pixel_grass', 32, 32, (ctx, w, h) => {
+        ctx.fillStyle = '#5da149';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#4e8f3c';
+        ctx.fillRect(2, 4, 2, 2);
+        ctx.fillRect(14, 10, 2, 2);
+        ctx.fillRect(24, 22, 2, 2);
+        ctx.fillRect(8, 26, 2, 2);
+        ctx.fillStyle = '#73b85c';
+        ctx.fillRect(6, 12, 1, 2);
+        ctx.fillRect(20, 5, 1, 2);
+        ctx.fillRect(26, 16, 1, 2);
+        ctx.fillRect(12, 20, 1, 2);
+      });
+
+      // 8. Stone Pathway
+      createPixelTexture('stone_path', 16, 16, (ctx, w, h) => {
+        ctx.fillStyle = '#9ca3af';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#6b7280';
+        ctx.fillRect(0, 7, w, 1);
+        ctx.fillRect(7, 0, 1, 8);
+        ctx.fillRect(0, 15, w, 1);
+        ctx.fillRect(12, 8, 1, 8);
+        ctx.fillStyle = '#d1d5db';
+        ctx.fillRect(2, 2, 3, 3);
+        ctx.fillRect(9, 10, 2, 3);
+      });
+
+      // 9. Mansion Exterior Brick/Plaster Wall
+      createPixelTexture('mansion_wall', 16, 16, (ctx, w, h) => {
+        ctx.fillStyle = '#f2eadf';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#e5dacb';
+        ctx.fillRect(0, 14, w, 2);
+        ctx.fillStyle = '#faf5ee';
+        ctx.fillRect(0, 0, w, 1);
+      });
+    }
+
+    // Helper for Clay-style Matte Material
+    function clayMat(color, options = {}) {
+      return new THREE.MeshStandardMaterial({
+        color: color,
+        roughness: options.roughness !== undefined ? options.roughness : 0.72,
+        metalness: options.metalness !== undefined ? options.metalness : 0.05,
+        transparent: options.transparent || false,
+        opacity: options.opacity !== undefined ? options.opacity : 1.0,
+        emissive: options.emissive || 0x000000,
+        emissiveIntensity: options.emissiveIntensity || 0
+      });
+    }
+
+    function tiledMat(texKey, repeatX, repeatY, tint = 0xffffff) {
+      const baseTex = textureCache[texKey];
+      const tex = baseTex.clone();
+      tex.needsUpdate = true;
+      tex.repeat.set(repeatX, repeatY);
+      return new THREE.MeshStandardMaterial({
+        map: tex,
+        color: tint,
+        roughness: 0.82,
+        metalness: 0.04
+      });
+    }
+
+    // Helper to create rounded clay box using bevel/capsule approximation or crisp stacked blocks
+    function createClayBox(w, h, d, color, opts = {}) {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      const mesh = new THREE.Mesh(geo, clayMat(color, opts));
+      mesh.castShadow = opts.castShadow !== false;
+      mesh.receiveShadow = opts.receiveShadow !== false;
+      return mesh;
+    }
+
+    // Register Interactive Prop
+    function registerInteractive(mesh, data) {
+      mesh.userData.interactive = data;
+      interactiveObjects.push(mesh);
+      // Also tag children so raycasting hits easily
+      mesh.traverse(child => {
+        if (child.isMesh) {
+          child.userData.interactive = data;
+        }
+      });
+    }
+
+    // ============================================================================
+    // 3. ARCHITECTURAL & FURNITURE ASSET BUILDERS (PIXEL CLAY STYLE)
+    // ============================================================================
+
+    // --- Wall Builder with Cutaway Support ---
+    function addWall(parent, x, y, z, w, h, d, color = 0xf2eadf, isExterior = false) {
+      const mat = isExterior
+        ? tiledMat('mansion_wall', Math.max(1, Math.round(w / 2)), Math.max(1, Math.round(h / 2)))
+        : clayMat(color);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(x, y + h / 2, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData.isWall = true;
+      mesh.userData.origHeight = h;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    // --- Glass Partition Wall ---
+    function addGlassPartition(parent, x, y, z, w, h, d) {
+      const group = new THREE.Group();
+      // Frame base & top
+      const frameMat = clayMat(0x3b4254);
+      const bot = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, d), frameMat);
+      bot.position.set(x, y + 0.125, z);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), frameMat);
+      top.position.set(x, y + h - 0.06, z);
+      // Glass pane
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: 0xa5f3fc,
+        transparent: true,
+        opacity: 0.32,
+        roughness: 0.15
+      });
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(w, h - 0.35, d * 0.4), glassMat);
+      pane.position.set(x, y + h / 2, z);
+      group.add(bot, top, pane);
+      parent.add(group);
+      return group;
+    }
+
+    // --- Door Frame ---
+    function addDoorway(parent, x, y, z, rotY = 0, color = 0x8b5a2b) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.rotation.y = rotY;
+      const frame = createClayBox(0.22, 2.3, 1.5, color);
+      frame.position.set(0, 1.15, 0);
+      const knob = createClayBox(0.32, 0.14, 0.14, 0xfbbf24);
+      knob.position.set(0, 1.05, 0.5);
+      g.add(frame, knob);
+      parent.add(g);
+    }
+
+    // --- Potted Clay Plant ---
+    function createPottedPlant(x, y, z, scale = 1) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.scale.setScalar(scale);
+
+      const pot = createClayBox(0.65, 0.55, 0.65, 0xd97742);
+      pot.position.y = 0.275;
+      const rim = createClayBox(0.75, 0.14, 0.75, 0xe88d5a);
+      rim.position.y = 0.55;
+      const soil = createClayBox(0.6, 0.08, 0.6, 0x4a3525);
+      soil.position.y = 0.58;
+
+      // Pixel voxel foliage clusters
+      const leaf1 = createClayBox(0.85, 0.65, 0.85, 0x4d9e45);
+      leaf1.position.y = 0.95;
+      const leaf2 = createClayBox(0.6, 0.55, 0.6, 0x65ba59);
+      leaf2.position.set(0.1, 1.35, -0.05);
+      const leaf3 = createClayBox(0.45, 0.4, 0.45, 0x7fd173);
+      leaf3.position.set(-0.12, 1.62, 0.1);
+
+      g.add(pot, rim, soil, leaf1, leaf2, leaf3);
+      return g;
+    }
+
+    // --- Department Work Desk + PC / Laptop + Monitor + Chair ---
+    function createWorkstation(x, y, z, rotY = 0, options = {}) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.rotation.y = rotY;
+
+      const isExec = options.isExec || false;
+      const deskW = isExec ? 3.2 : 2.2;
+      const deskD = isExec ? 1.4 : 1.05;
+      const topColor = isExec ? 0x6b3a26 : 0xd8a878;
+      const legColor = isExec ? 0x3b2318 : 0x475569;
+
+      // Tabletop
+      const top = createClayBox(deskW, 0.16, deskD, topColor);
+      top.position.y = 0.82;
+      g.add(top);
+
+      // Legs
+      const lx = deskW / 2 - 0.15;
+      const lz = deskD / 2 - 0.15;
+      [[-lx, -lz], [lx, -lz], [-lx, lz], [lx, lz]].forEach(([px, pz]) => {
+        const leg = createClayBox(0.14, 0.76, 0.14, legColor);
+        leg.position.set(px, 0.38, pz);
+        g.add(leg);
+      });
+
+      // Monitor(s)
+      const monitorCount = isExec || options.dual ? 2 : 1;
+      for (let i = 0; i < monitorCount; i++) {
+        const offsetX = monitorCount === 2 ? (i === 0 ? -0.48 : 0.48) : 0;
+        const stand = createClayBox(0.16, 0.25, 0.16, 0x334155);
+        stand.position.set(offsetX, 1.02, -0.22);
+        const bezel = createClayBox(0.82, 0.54, 0.08, 0x1e293b);
+        bezel.position.set(offsetX, 1.32, -0.22);
+        const screen = createClayBox(0.72, 0.44, 0.03, 0x38bdf8, {
+          emissive: 0x0ea5e9,
+          emissiveIntensity: 0.45
+        });
+        screen.position.set(offsetX, 1.32, -0.175);
+        g.add(stand, bezel, screen);
+      }
+
+      // Laptop or PC Tower + Keyboard
+      if (options.hasLaptop) {
+        const base = createClayBox(0.52, 0.04, 0.36, 0xcbd5e1);
+        base.position.set(0.55, 0.92, 0.15);
+        const lid = createClayBox(0.52, 0.34, 0.03, 0x94a3b8);
+        lid.position.set(0.55, 1.08, -0.02);
+        lid.rotation.x = -0.25;
+        const lScreen = createClayBox(0.46, 0.28, 0.02, 0x34d399, {
+          emissive: 0x10b981,
+          emissiveIntensity: 0.4
+        });
+        lScreen.position.set(0.55, 1.08, -0.005);
+        lScreen.rotation.x = -0.25;
+        g.add(base, lid, lScreen);
+      } else {
+        // PC Tower under desk + Keyboard & Mouse
+        const tower = createClayBox(0.32, 0.56, 0.55, 0x1e293b);
+        tower.position.set(deskW / 2 - 0.3, 0.28, 0);
+        const led = createClayBox(0.05, 0.28, 0.04, 0x22d3ee, {
+          emissive: 0x06b6d4,
+          emissiveIntensity: 0.8
+        });
+        led.position.set(deskW / 2 - 0.3, 0.32, 0.28);
+        const kb = createClayBox(0.55, 0.04, 0.2, 0x334155);
+        kb.position.set(-0.08, 0.92, 0.18);
+        const mouse = createClayBox(0.1, 0.04, 0.15, 0x475569);
+        mouse.position.set(0.32, 0.92, 0.18);
+        g.add(tower, led, kb, mouse);
+      }
+
+      // Coffee Mug on desk
+      const mug = createClayBox(0.13, 0.16, 0.13, 0xfbbf24);
+      mug.position.set(-deskW / 2 + 0.3, 0.98, 0.2);
+      g.add(mug);
+
+      // Ergonomic Office Chair
+      const chair = createOfficeChair(0, 0, 0.72, Math.PI, isExec ? 0x7c2d12 : 0x3b82f6);
+      g.add(chair);
+
+      registerInteractive(g, {
+        name: options.deptName ? `${options.deptName} Workstation` : 'Department PC Desk',
+        desc: 'Click to send selected avatar to work here',
+        action: 'work',
+        worldPos: new THREE.Vector3(x, y, z)
+      });
+
+      return g;
+    }
+
+    function createOfficeChair(x, y, z, rotY = 0, color = 0x3b82f6) {
+      const c = new THREE.Group();
+      c.position.set(x, y, z);
+      c.rotation.y = rotY;
+      const base = createClayBox(0.55, 0.08, 0.55, 0x1e293b);
+      base.position.y = 0.06;
+      const stem = createClayBox(0.12, 0.36, 0.12, 0x334155);
+      stem.position.y = 0.26;
+      const seat = createClayBox(0.62, 0.14, 0.6, color);
+      seat.position.y = 0.48;
+      const back = createClayBox(0.6, 0.65, 0.14, color);
+      back.position.set(0, 0.84, -0.24);
+      c.add(base, stem, seat, back);
+      return c;
+    }
+
+    // --- Plush Sofa ---
+    function createSofa(x, y, z, rotY = 0, color = 0xe07a5f, width = 2.4) {
+      const s = new THREE.Group();
+      s.position.set(x, y, z);
+      s.rotation.y = rotY;
+      const base = createClayBox(width, 0.38, 0.95, color);
+      base.position.y = 0.24;
+      const back = createClayBox(width, 0.55, 0.24, color);
+      back.position.set(0, 0.65, -0.36);
+      const armL = createClayBox(0.24, 0.48, 0.95, color);
+      armL.position.set(-width / 2 + 0.12, 0.44, 0);
+      const armR = createClayBox(0.24, 0.48, 0.95, color);
+      armR.position.set(width / 2 - 0.12, 0.44, 0);
+      // Throw pillows
+      const p1 = createClayBox(0.36, 0.32, 0.16, 0xfef08a);
+      p1.position.set(-width / 2 + 0.45, 0.56, -0.16);
+      p1.rotation.z = 0.15;
+      const p2 = createClayBox(0.36, 0.32, 0.16, 0xbae6fd);
+      p2.position.set(width / 2 - 0.45, 0.56, -0.16);
+      p2.rotation.z = -0.15;
+
+      s.add(base, back, armL, armR, p1, p2);
+      return s;
+    }
+
+    // --- Coffee Machine, Water Dispenser, Refrigerator & Pantry Counter ---
+    function createPantryStation(x, y, z) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+
+      // Long Kitchen Countertop (X width = 6.2)
+      const cabinet = createClayBox(6.0, 0.85, 1.1, 0xf8fafc);
+      cabinet.position.set(0, 0.425, 0);
+      const counterTop = createClayBox(6.1, 0.12, 1.2, 0x475569);
+      counterTop.position.set(0, 0.9, 0);
+      g.add(cabinet, counterTop);
+
+      // Sink & Faucet
+      const sink = createClayBox(1.1, 0.06, 0.75, 0x94a3b8);
+      sink.position.set(-1.6, 0.95, 0);
+      const faucet = createClayBox(0.1, 0.38, 0.1, 0xe2e8f0);
+      faucet.position.set(-1.6, 1.12, -0.32);
+      g.add(sink, faucet);
+
+      // Espresso Coffee Machine (Interactive!)
+      const coffeeGroup = new THREE.Group();
+      coffeeGroup.position.set(0.2, 0.96, 0);
+      const cmBody = createClayBox(0.75, 0.68, 0.62, 0xdc2626);
+      cmBody.position.y = 0.34;
+      const cmFront = createClayBox(0.55, 0.35, 0.1, 0x1e293b);
+      cmFront.position.set(0, 0.25, 0.28);
+      const cmCup = createClayBox(0.14, 0.16, 0.14, 0xffffff);
+      cmCup.position.set(0, 0.14, 0.36);
+      coffeeGroup.add(cmBody, cmFront, cmCup);
+      g.add(coffeeGroup);
+
+      // Steam particles above coffee machine
+      for (let i = 0; i < 4; i++) {
+        const puff = createClayBox(0.12, 0.12, 0.12, 0xffffff, {
+          transparent: true,
+          opacity: 0.65
+        });
+        puff.position.set(x + 0.2 + (i % 2) * 0.08, y + 1.7 + i * 0.22, z + 0.2);
+        animatedProps.coffeeSteam.push({ mesh: puff, baseY: y + 1.7, offset: i * 1.4 });
+        floor1Group.add(puff);
+      }
+
+      registerInteractive(coffeeGroup, {
+        name: 'Artisan Coffee Machine',
+        desc: 'Click to brew fresh espresso & boost energy',
+        action: 'coffee',
+        worldPos: new THREE.Vector3(x + 0.2, y, z + 1.2)
+      });
+
+      // Microwave & Toaster
+      const micro = createClayBox(0.85, 0.48, 0.55, 0xe2e8f0);
+      micro.position.set(1.8, 1.2, 0);
+      const microDoor = createClayBox(0.52, 0.34, 0.04, 0x0f172a);
+      microDoor.position.set(1.7, 1.2, 0.27);
+      g.add(micro, microDoor);
+
+      // Refrigerator (Tall Clay Fridge)
+      const fridgeGroup = new THREE.Group();
+      fridgeGroup.position.set(-4.0, 0, 0);
+      const fridgeBody = createClayBox(1.25, 2.35, 1.15, 0x38bdf8);
+      fridgeBody.position.y = 1.175;
+      const handle1 = createClayBox(0.08, 0.55, 0.1, 0xf8fafc);
+      handle1.position.set(-0.42, 1.65, 0.6);
+      const handle2 = createClayBox(0.08, 0.45, 0.1, 0xf8fafc);
+      handle2.position.set(-0.42, 0.65, 0.6);
+      const divider = createClayBox(1.28, 0.06, 1.18, 0x0284c7);
+      divider.position.y = 1.05;
+      fridgeGroup.add(fridgeBody, handle1, handle2, divider);
+      g.add(fridgeGroup);
+
+      registerInteractive(fridgeGroup, {
+        name: 'Smart Pantry Refrigerator',
+        desc: 'Stocked with snacks, fruit & cold drinks',
+        action: 'eat',
+        worldPos: new THREE.Vector3(x - 4.0, y, z + 1.2)
+      });
+
+      // Water Dispenser (Hot & Cold)
+      const dispGroup = new THREE.Group();
+      dispGroup.position.set(3.8, 0, 0);
+      const dispBase = createClayBox(0.68, 1.25, 0.68, 0xf1f5f9);
+      dispBase.position.y = 0.625;
+      const jug = createClayBox(0.54, 0.68, 0.54, 0x0ea5e9, {
+        transparent: true,
+        opacity: 0.72
+      });
+      jug.position.y = 1.58;
+      const tapRed = createClayBox(0.08, 0.1, 0.12, 0xef4444);
+      tapRed.position.set(-0.14, 0.98, 0.36);
+      const tapBlue = createClayBox(0.08, 0.1, 0.12, 0x3b82f6);
+      tapBlue.position.set(0.14, 0.98, 0.36);
+      dispGroup.add(dispBase, jug, tapRed, tapBlue);
+      g.add(dispGroup);
+
+      registerInteractive(dispGroup, {
+        name: 'Water Dispenser',
+        desc: 'Refreshing mineral water station',
+        action: 'coffee',
+        worldPos: new THREE.Vector3(x + 3.8, y, z + 1.2)
+      });
+
+      return g;
+    }
+
+    // --- Dining Table with Tableware / Utensils (Plates, Mugs, Bowls) ---
+    function createDiningSet(x, y, z) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+
+      const tableTop = createClayBox(3.4, 0.16, 1.4, 0xfef3c7);
+      tableTop.position.y = 0.82;
+      const ped1 = createClayBox(0.35, 0.78, 0.6, 0x78350f);
+      ped1.position.set(-1.1, 0.39, 0);
+      const ped2 = createClayBox(0.35, 0.78, 0.6, 0x78350f);
+      ped2.position.set(1.1, 0.39, 0);
+      g.add(tableTop, ped1, ped2);
+
+      // Tableware & Utensils (4 place settings)
+      const platePositions = [[-1.0, -0.35], [1.0, -0.35], [-1.0, 0.35], [1.0, 0.35]];
+      platePositions.forEach(([px, pz], idx) => {
+        const plate = createClayBox(0.38, 0.05, 0.38, 0xffffff);
+        plate.position.set(px, 0.92, pz);
+        const food = createClayBox(0.22, 0.08, 0.22, idx % 2 === 0 ? 0xf97316 : 0x22c55e);
+        food.position.set(px, 0.96, pz);
+        const fork = createClayBox(0.04, 0.02, 0.24, 0x94a3b8);
+        fork.position.set(px - 0.25, 0.91, pz);
+        const knife = createClayBox(0.04, 0.02, 0.24, 0x94a3b8);
+        knife.position.set(px + 0.25, 0.91, pz);
+        const cup = createClayBox(0.12, 0.15, 0.12, 0x38bdf8);
+        cup.position.set(px + 0.24, 0.97, pz - 0.16);
+        g.add(plate, food, fork, knife, cup);
+      });
+
+      // 4 Dining Chairs
+      [[-1.0, -0.95, 0], [1.0, -0.95, 0], [-1.0, 0.95, Math.PI], [1.0, 0.95, Math.PI]].forEach(([cx, cz, rot]) => {
+        const ch = new THREE.Group();
+        ch.position.set(cx, 0, cz);
+        ch.rotation.y = rot;
+        const seat = createClayBox(0.55, 0.1, 0.52, 0xf59e0b);
+        seat.position.y = 0.46;
+        const back = createClayBox(0.55, 0.52, 0.1, 0xf59e0b);
+        back.position.set(0, 0.74, -0.21);
+        const leg = createClayBox(0.45, 0.44, 0.42, 0x78350f);
+        leg.position.y = 0.22;
+        ch.add(seat, back, leg);
+        g.add(ch);
+      });
+
+      registerInteractive(g, {
+        name: 'Pantry Dining Table',
+        desc: 'Have lunch & chat with coworkers',
+        action: 'eat',
+        worldPos: new THREE.Vector3(x, y, z)
+      });
+
+      return g;
+    }
+
+    // --- Ping-Pong (Table Tennis) Table with Animated Bouncing Ball ---
+    function createPingPongTable(x, y, z) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+
+      // Blue Table Tennis Surface
+      const surface = createClayBox(3.4, 0.14, 1.9, 0x1d4ed8);
+      surface.position.y = 0.84;
+      // White border lines & center line
+      const lineMid = createClayBox(0.05, 0.15, 1.92, 0xffffff);
+      lineMid.position.y = 0.842;
+      const lineCenter = createClayBox(3.42, 0.15, 0.04, 0xffffff);
+      lineCenter.position.y = 0.842;
+
+      // Net
+      const net = createClayBox(0.06, 0.24, 2.05, 0xf8fafc, {
+        transparent: true,
+        opacity: 0.85
+      });
+      net.position.y = 1.02;
+
+      // Legs
+      [[-1.3, -0.7], [1.3, -0.7], [-1.3, 0.7], [1.3, 0.7]].forEach(([lx, lz]) => {
+        const leg = createClayBox(0.16, 0.78, 0.16, 0x1e293b);
+        leg.position.set(lx, 0.39, lz);
+        g.add(leg);
+      });
+
+      // Paddles resting on table
+      const paddle1 = createClayBox(0.24, 0.04, 0.28, 0xef4444);
+      paddle1.position.set(-1.35, 0.93, 0.45);
+      const paddle2 = createClayBox(0.24, 0.04, 0.28, 0x10b981);
+      paddle2.position.set(1.35, 0.93, -0.45);
+
+      // Animated Orange Ping-Pong Ball
+      const ball = createClayBox(0.11, 0.11, 0.11, 0xfbbf24, {
+        emissive: 0xf59e0b,
+        emissiveIntensity: 0.4
+      });
+      ball.position.set(0, 1.2, 0);
+      animatedProps.pingPongBall = ball;
+      animatedProps.pingPongOrigin = new THREE.Vector3(0, 0.95, 0);
+
+      g.add(surface, lineMid, lineCenter, net, paddle1, paddle2, ball);
+
+      registerInteractive(g, {
+        name: 'Table Tennis (Ping-Pong)',
+        desc: 'Click to toggle rally or challenge an avatar!',
+        action: 'pingpong',
+        worldPos: new THREE.Vector3(x, y, z)
+      });
+
+      return g;
+    }
+
+    // --- Game Console Zone (Large TV + Console + Controllers + 2 Sofas) ---
+    function createGameRoomZone(x, y, z) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+
+      // Media Console Stand
+      const stand = createClayBox(2.8, 0.55, 0.75, 0x1e293b);
+      stand.position.set(0, 0.275, -1.6);
+
+      // Large Gaming TV Screen
+      const tvFrame = createClayBox(2.5, 1.45, 0.12, 0x0f172a);
+      tvFrame.position.set(0, 1.42, -1.7);
+
+      const tvTex = createPixelTexture('game_tv', 64, 36, (ctx, w, h) => {
+        ctx.fillStyle = '#1e1b4b';
+        ctx.fillRect(0, 0, w, h);
+        // Retro pixel platformer scene
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(0, 28, w, 8);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(12, 20, 6, 8);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(42, 22, 6, 6);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(10, 6, 12, 3);
+        ctx.fillRect(36, 9, 14, 3);
+      });
+      const tvScreen = new THREE.Mesh(
+        new THREE.BoxGeometry(2.32, 1.28, 0.04),
+        new THREE.MeshStandardMaterial({
+          map: tvTex,
+          emissiveMap: tvTex,
+          emissive: 0xffffff,
+          emissiveIntensity: 0.65
+        })
+      );
+      tvScreen.position.set(0, 1.42, -1.63);
+      animatedProps.tvScreens.push(tvScreen);
+
+      // Next-Gen Pixel Console + 2 Controllers
+      const consoleBox = createClayBox(0.55, 0.16, 0.42, 0xf8fafc);
+      consoleBox.position.set(-0.6, 0.63, -1.55);
+      const consoleLed = createClayBox(0.56, 0.04, 0.43, 0x3b82f6, {
+        emissive: 0x3b82f6,
+        emissiveIntensity: 0.9
+      });
+      consoleLed.position.set(-0.6, 0.68, -1.55);
+
+      const ctrl1 = createClayBox(0.24, 0.06, 0.16, 0x38bdf8);
+      ctrl1.position.set(0.3, 0.58, -1.5);
+      const ctrl2 = createClayBox(0.24, 0.06, 0.16, 0xf43f5e);
+      ctrl2.position.set(0.7, 0.58, -1.5);
+
+      // Low Coffee Table
+      const coffeeTbl = createClayBox(1.6, 0.35, 0.85, 0xd97706);
+      coffeeTbl.position.set(0, 0.175, -0.2);
+
+      // 2 Plush Sofas facing TV & angled
+      const sofa1 = createSofa(0, 0, 1.35, Math.PI, 0x8b5cf6, 2.6);
+      const sofa2 = createSofa(2.35, 0, 0.1, -Math.PI / 2, 0xec4899, 2.2);
+
+      g.add(stand, tvFrame, tvScreen, consoleBox, consoleLed, ctrl1, ctrl2, coffeeTbl, sofa1, sofa2);
+
+      registerInteractive(g, {
+        name: 'Console Gaming Lounge',
+        desc: 'Play retro arcade games with colleagues',
+        action: 'gaming',
+        worldPos: new THREE.Vector3(x, y, z + 1.0)
+      });
+
+      return g;
+    }
+
+    // --- Cozy Bed for Rest / Nap Room ---
+    function createBed(x, y, z, rotY = 0, blanketColor = 0x38bdf8) {
+      const b = new THREE.Group();
+      b.position.set(x, y, z);
+      b.rotation.y = rotY;
+
+      const frame = createClayBox(1.55, 0.34, 2.35, 0x78350f);
+      frame.position.y = 0.17;
+      const headboard = createClayBox(1.55, 1.05, 0.18, 0x5c280b);
+      headboard.position.set(0, 0.525, -1.08);
+      const mattress = createClayBox(1.42, 0.24, 2.18, 0xf8fafc);
+      mattress.position.set(0, 0.44, 0.04);
+      const blanket = createClayBox(1.46, 0.26, 1.45, blanketColor);
+      blanket.position.set(0, 0.46, 0.42);
+      const pillow = createClayBox(0.95, 0.18, 0.45, 0xfef9c3);
+      pillow.position.set(0, 0.62, -0.72);
+
+      b.add(frame, headboard, mattress, blanket, pillow);
+
+      registerInteractive(b, {
+        name: 'Cozy Nap Bed',
+        desc: 'Restore avatar energy with a quick power nap',
+        action: 'rest',
+        worldPos: new THREE.Vector3(x, y, z)
+      });
+
+      return b;
+    }
+
+    // --- Notice Board / Live TV KPI Dashboard ---
+    function createTvDashboard(x, y, z, rotY = 0) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.rotation.y = rotY;
+
+      const frame = createClayBox(3.4, 1.85, 0.18, 0x1e293b);
+      frame.position.y = 1.9;
+
+      const dashTex = createPixelTexture('kpi_dash', 64, 36, (ctx, w, h) => {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, w, h);
+        // Header bar
+        ctx.fillStyle = '#3b82f6';
+        ctx.fillRect(2, 2, w - 4, 5);
+        // Bar chart
+        const colors = ['#22c55e', '#38bdf8', '#f59e0b', '#ec4899', '#a855f7'];
+        const heights = [14, 20, 12, 23, 18];
+        for (let i = 0; i < 5; i++) {
+          ctx.fillStyle = colors[i];
+          ctx.fillRect(5 + i * 6, 32 - heights[i], 4, heights[i]);
+        }
+        // Right side KPI cards
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(38, 10, 22, 9);
+        ctx.fillRect(38, 22, 22, 9);
+        ctx.fillStyle = '#34d399';
+        ctx.fillRect(40, 13, 14, 3);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(40, 25, 18, 3);
+      });
+
+      const screen = new THREE.Mesh(
+        new THREE.BoxGeometry(3.18, 1.62, 0.05),
+        new THREE.MeshStandardMaterial({
+          map: dashTex,
+          emissiveMap: dashTex,
+          emissive: 0xffffff,
+          emissiveIntensity: 0.7
+        })
+      );
+      screen.position.set(0, 1.9, 0.08);
+      animatedProps.tvScreens.push(screen);
+
+      g.add(frame, screen);
+
+      registerInteractive(g, {
+        name: 'Office KPI TV Dashboard & Notice Board',
+        desc: 'Displays live company productivity & announcements',
+        action: 'reception',
+        worldPos: new THREE.Vector3(x, y, z + 1.2)
+      });
+
+      return g;
+    }
+
+    // --- Meeting Room Table + Projector Screen ---
+    function createMeetingRoomSet(x, y, z, isBig = false) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+
+      const tblW = isBig ? 7.5 : 3.6;
+      const tblD = isBig ? 2.4 : 1.6;
+      const tblColor = isBig ? 0x5c3317 : 0xd9a773;
+
+      const top = createClayBox(tblW, 0.16, tblD, tblColor);
+      top.position.y = 0.82;
+      g.add(top);
+
+      // Table legs
+      const legOffsets = isBig ? [-3.0, 0, 3.0] : [-1.2, 1.2];
+      legOffsets.forEach(lx => {
+        const leg = createClayBox(0.35, 0.78, tblD * 0.55, 0x334155);
+        leg.position.set(lx, 0.39, 0);
+        g.add(leg);
+      });
+
+      // Laptops/Notepads on conference table
+      const laptopCount = isBig ? 4 : 2;
+      for (let i = 0; i < laptopCount; i++) {
+        const lx = -tblW / 2 + 1.2 + i * ((tblW - 2.4) / Math.max(1, laptopCount - 1));
+        const lp = createClayBox(0.45, 0.04, 0.32, 0xcbd5e1);
+        lp.position.set(lx, 0.92, (i % 2 === 0 ? -0.45 : 0.45));
+        g.add(lp);
+      }
+
+      // Chairs around table
+      const chairCols = isBig ? 4 : 2;
+      for (let i = 0; i < chairCols; i++) {
+        const cx = -tblW / 2 + 1.1 + i * ((tblW - 2.2) / Math.max(1, chairCols - 1));
+        g.add(createOfficeChair(cx, 0, -tblD / 2 - 0.48, 0, isBig ? 0x991b1b : 0x0284c7));
+        g.add(createOfficeChair(cx, 0, tblD / 2 + 0.48, Math.PI, isBig ? 0x991b1b : 0x0284c7));
+      }
+      if (isBig) {
+        g.add(createOfficeChair(-tblW / 2 - 0.55, 0, 0, Math.PI / 2, 0xd97706));
+        g.add(createOfficeChair(tblW / 2 + 0.55, 0, 0, -Math.PI / 2, 0xd97706));
+      }
+
+      // Projector & Presentation Screen
+      const projX = isBig ? tblW / 2 + 1.8 : 0;
+      const projZ = isBig ? 0 : tblD / 2 + 1.8;
+      const projRot = isBig ? -Math.PI / 2 : Math.PI;
+
+      const screenGroup = new THREE.Group();
+      screenGroup.position.set(projX, 0, projZ);
+      screenGroup.rotation.y = projRot;
+
+      const standPole = createClayBox(0.18, 2.8, 0.18, 0x334155);
+      standPole.position.y = 1.4;
+      const board = createClayBox(isBig ? 3.8 : 2.6, isBig ? 2.0 : 1.5, 0.12, 0xf8fafc);
+      board.position.y = 2.0;
+
+      const slideTex = createPixelTexture('proj_slide', 64, 36, (ctx, w, h) => {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#1d4ed8';
+        ctx.fillRect(0, 0, w, 6);
+        // Pie chart & growth arrow
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(8, 12, 14, 14);
+        ctx.fillStyle = '#10b981';
+        ctx.fillRect(15, 12, 7, 7);
+        ctx.fillStyle = '#3b82f6';
+        ctx.fillRect(28, 14, 28, 3);
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(28, 20, 22, 2);
+        ctx.fillRect(28, 25, 25, 2);
+      });
+
+      const slideMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(isBig ? 3.55 : 2.38, isBig ? 1.78 : 1.3, 0.04),
+        new THREE.MeshStandardMaterial({
+          map: slideTex,
+          emissiveMap: slideTex,
+          emissive: 0xffffff,
+          emissiveIntensity: 0.45
+        })
+      );
+      slideMesh.position.set(0, 2.0, 0.06);
+      animatedProps.projectorScreens.push(slideMesh);
+
+      screenGroup.add(standPole, board, slideMesh);
+      g.add(screenGroup);
+
+      registerInteractive(g, {
+        name: isBig ? 'Executive Boardroom & Projector' : 'Small Meeting Room & Projector',
+        desc: 'Click to call a team presentation meeting',
+        action: 'meeting',
+        worldPos: new THREE.Vector3(x, y, z)
+      });
+
+      return g;
+    }
+
+    // --- Bathroom / Toilet Fixtures ---
+    function createRestroomSet(parent, x, y, z) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+
+      // 2 Toilet Stalls
+      [-1.3, 1.3].forEach(sx => {
+        const stallWall = createClayBox(0.14, 2.1, 2.0, 0x93c5fd);
+        stallWall.position.set(sx - 0.9, 1.05, -1.2);
+        const stallDoor = createClayBox(1.5, 1.95, 0.12, 0x60a5fa);
+        stallDoor.position.set(sx, 1.0, -0.2);
+        const bowl = createClayBox(0.55, 0.45, 0.65, 0xffffff);
+        bowl.position.set(sx, 0.225, -1.5);
+        const tank = createClayBox(0.58, 0.55, 0.26, 0xf1f5f9);
+        tank.position.set(sx, 0.65, -1.75);
+        g.add(stallWall, stallDoor, bowl, tank);
+      });
+
+      // Double Vanity Sinks + Mirror
+      const vanity = createClayBox(2.8, 0.82, 0.75, 0xf8fafc);
+      vanity.position.set(0, 0.41, 1.6);
+      const mirror = createClayBox(2.5, 1.05, 0.08, 0xbae6fd, {
+        emissive: 0x7dd3fc,
+        emissiveIntensity: 0.25
+      });
+      mirror.position.set(0, 1.55, 1.9);
+      g.add(vanity, mirror);
+
+      parent.add(g);
+    }
+
+    // --- Backyard Park Elements (Trees, Park Benches, Fountain, Flowerbeds) ---
+    function createPixelTree(x, y, z, scale = 1) {
+      const t = new THREE.Group();
+      t.position.set(x, y, z);
+      t.scale.setScalar(scale);
+
+      const trunk = createClayBox(0.7, 2.1, 0.7, 0x7c4a27);
+      trunk.position.y = 1.05;
+      const c1 = createClayBox(2.6, 1.5, 2.6, 0x3f8f38);
+      c1.position.y = 2.6;
+      const c2 = createClayBox(2.0, 1.3, 2.0, 0x52ad49);
+      c2.position.y = 3.65;
+      const c3 = createClayBox(1.2, 0.9, 1.2, 0x6ec965);
+      c3.position.y = 4.45;
+
+      t.add(trunk, c1, c2, c3);
+      return t;
+    }
+
+    function createParkBench(x, y, z, rotY = 0) {
+      const b = new THREE.Group();
+      b.position.set(x, y, z);
+      b.rotation.y = rotY;
+
+      const seat = createClayBox(2.2, 0.12, 0.68, 0xd97706);
+      seat.position.y = 0.48;
+      const back = createClayBox(2.2, 0.56, 0.12, 0xb45309);
+      back.position.set(0, 0.82, -0.28);
+      const legL = createClayBox(0.16, 0.48, 0.64, 0x1e293b);
+      legL.position.set(-0.9, 0.24, 0);
+      const legR = createClayBox(0.16, 0.48, 0.64, 0x1e293b);
+      legR.position.set(0.9, 0.24, 0);
+
+      b.add(seat, back, legL, legR);
+
+      registerInteractive(b, {
+        name: 'Backyard Park Bench',
+        desc: 'Relax outdoors in the fresh air',
+        action: 'backyard',
+        worldPos: new THREE.Vector3(x, y, z)
+      });
+
+      return b;
+    }
+
+    // ============================================================================
+    // 4. BUILD THE 2-STORY MANSION OFFICE ARCHITECTURE
+    // ============================================================================
+    function buildMansionWorld() {
+      floor1Group = new THREE.Group();
+      floor2Group = new THREE.Group();
+      exteriorGroup = new THREE.Group();
+      dynamicGroup = new THREE.Group();
+
+      scene.add(exteriorGroup);
+      scene.add(floor1Group);
+      scene.add(floor2Group);
+      scene.add(dynamicGroup);
+
+      const Y1 = 0;
+      const Y2 = 5.4;
+      const WALL_H = 4.4;
+
+      // --------------------------------------------------------------------------
+      // A. EXTERIOR GROUND & NORTH BACKYARD PARK
+      // --------------------------------------------------------------------------
+      // Main Grass Lawn (Wide surrounding estate)
+      const groundMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(74, 0.6, 56),
+        tiledMat('pixel_grass', 18, 14)
+      );
+      groundMesh.position.set(0, -0.32, -6);
+      groundMesh.receiveShadow = true;
+      exteriorGroup.add(groundMesh);
+
+      // Stone Garden Pathways in Backyard Park (Z: -27 to -13)
+      const mainPath = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 0.08, 12.5),
+        tiledMat('stone_path', 2, 8)
+      );
+      mainPath.position.set(-1.5, 0.02, -19.2);
+      mainPath.receiveShadow = true;
+      exteriorGroup.add(mainPath);
+
+      const crossPath = new THREE.Mesh(
+        new THREE.BoxGeometry(28, 0.08, 2.4),
+        tiledMat('stone_path', 16, 2)
+      );
+      crossPath.position.set(0, 0.02, -21.5);
+      crossPath.receiveShadow = true;
+      exteriorGroup.add(crossPath);
+
+      // Center Backyard Clay Fountain
+      const fountainBase = createClayBox(4.2, 0.55, 4.2, 0x94a3b8);
+      fountainBase.position.set(-1.5, 0.275, -21.5);
+      const fountainWater = createClayBox(3.6, 0.45, 3.6, 0x38bdf8, {
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.3
+      });
+      fountainWater.position.set(-1.5, 0.36, -21.5);
+      const fountainPillar = createClayBox(0.9, 1.5, 0.9, 0xcbd5e1);
+      fountainPillar.position.set(-1.5, 0.85, -21.5);
+      const fountainTop = createClayBox(1.6, 0.25, 1.6, 0x7dd3fc);
+      fountainTop.position.set(-1.5, 1.65, -21.5);
+      exteriorGroup.add(fountainBase, fountainWater, fountainPillar, fountainTop);
+
+      // Backyard Trees, Flowerbeds & Park Benches
+      const treeCoords = [
+        [-22, -24, 1.15], [-15, -17, 0.95], [-10, -25, 1.2],
+        [8, -24, 1.1], [15, -17, 1.0], [22, -23, 1.25],
+        [-24, -15, 0.85], [24, -15, 0.9]
+      ];
+      treeCoords.forEach(([tx, tz, sc]) => {
+        exteriorGroup.add(createPixelTree(tx, 0, tz, sc));
+      });
+
+      // Flowerbeds along Backyard
+      [[-8, -15.5], [5.5, -15.5], [-12, -21.5], [10, -21.5]].forEach(([fx, fz]) => {
+        const bed = createClayBox(3.2, 0.28, 1.2, 0x78350f);
+        bed.position.set(fx, 0.14, fz);
+        exteriorGroup.add(bed);
+        for (let i = -1; i <= 1; i++) {
+          const fl = createClayBox(0.45, 0.35, 0.45, i === 0 ? 0xf43f5e : 0xfacc15);
+          fl.position.set(fx + i * 0.95, 0.42, fz);
+          exteriorGroup.add(fl);
+        }
+      });
+
+      // Interactive Park Benches
+      exteriorGroup.add(createParkBench(-7.5, 0, -19.2, 0));
+      exteriorGroup.add(createParkBench(4.5, 0, -19.2, 0));
+      exteriorGroup.add(createParkBench(-14.5, 0, -21.5, Math.PI / 2));
+      exteriorGroup.add(createParkBench(12.5, 0, -21.5, -Math.PI / 2));
+
+      activitySlots.backyard.push(
+        new THREE.Vector3(-7.5, 0, -18.5),
+        new THREE.Vector3(4.5, 0, -18.5),
+        new THREE.Vector3(-1.5, 0, -18.2),
+        new THREE.Vector3(11.8, 0, -21.5)
+      );
+
+      // --------------------------------------------------------------------------
+      // B. FLOOR 1 ARCHITECTURE & ROOMS (Y = 0)
+      // --------------------------------------------------------------------------
+      // Foundation Slab
+      const f1Slab = createClayBox(52.6, 0.4, 26.6, 0x334155);
+      f1Slab.position.set(0, -0.18, 0);
+      floor1Group.add(f1Slab);
+
+      // Central Horizontal Corridor Floor (Z: -2.2 to +2.2, X: -26 to +26)
+      const f1Corr = new THREE.Mesh(
+        new THREE.BoxGeometry(52, 0.08, 4.4),
+        tiledMat('corridor_tile', 26, 2)
+      );
+      f1Corr.position.set(0, 0.04, 0);
+      f1Corr.receiveShadow = true;
+      floor1Group.add(f1Corr);
+
+      // North-West: Reception & Waiting Area (X: -26 to -9, Z: -13 to -2.2)
+      const recFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(17, 0.08, 10.8),
+        tiledMat('wood_floor', 8, 5)
+      );
+      recFloor.position.set(-17.5, 0.04, -7.6);
+      recFloor.receiveShadow = true;
+      floor1Group.add(recFloor);
+
+      // South-West: Small Meeting Room (X: -26 to -9, Z: +2.2 to +13)
+      const smMeetFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(17, 0.08, 10.8),
+        tiledMat('office_carpet', 8, 5)
+      );
+      smMeetFloor.position.set(-17.5, 0.04, 7.6);
+      smMeetFloor.receiveShadow = true;
+      floor1Group.add(smMeetFloor);
+
+      // North-Center: Toilet (X: -9 to -3, Z: -13 to -2.2) & Stair/Backyard Lobby (X: -3 to +7)
+      const bath1Floor = new THREE.Mesh(
+        new THREE.BoxGeometry(6, 0.08, 10.8),
+        tiledMat('bath_tile', 4, 7)
+      );
+      bath1Floor.position.set(-6, 0.04, -7.6);
+      bath1Floor.receiveShadow = true;
+      floor1Group.add(bath1Floor);
+
+      const lobbyFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(10, 0.08, 10.8),
+        tiledMat('corridor_tile', 5, 5)
+      );
+      lobbyFloor.position.set(2, 0.04, -7.6);
+      lobbyFloor.receiveShadow = true;
+      floor1Group.add(lobbyFloor);
+
+      // South-Center: Pantry & Dining Room (X: -9 to +7, Z: +2.2 to +13)
+      const pantryFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(16, 0.08, 10.8),
+        tiledMat('bath_tile', 10, 7, 0xfffbeb)
+      );
+      pantryFloor.position.set(-1, 0.04, 7.6);
+      pantryFloor.receiveShadow = true;
+      floor1Group.add(pantryFloor);
+
+      // North-East: Play Room (X: +7 to +26, Z: -13 to -2.2)
+      const playFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(19, 0.08, 10.8),
+        tiledMat('warm_carpet', 9, 5, 0xdbeafe)
+      );
+      playFloor.position.set(16.5, 0.04, -7.6);
+      playFloor.receiveShadow = true;
+      floor1Group.add(playFloor);
+
+      // South-East: Rest / Nap Room (X: +7 to +26, Z: +2.2 to +13)
+      const restFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(19, 0.08, 10.8),
+        tiledMat('warm_carpet', 9, 5)
+      );
+      restFloor.position.set(16.5, 0.04, 7.6);
+      restFloor.receiveShadow = true;
+      floor1Group.add(restFloor);
+
+      // --- Floor 1 Exterior & Interior Walls (Cutaway Front/South walls low for isometric visibility) ---
+      // North Exterior Wall (Back wall, full height except Backyard Doorway at X = -1.5)
+      addWall(floor1Group, -14.5, Y1, -13, 23, WALL_H, 0.4, 0xf2eadf, true);
+      addWall(floor1Group, 13.25, Y1, -13, 25.5, WALL_H, 0.4, 0xf2eadf, true);
+      // Backyard Door Frame at X = -1.5, Z = -13
+      addDoorway(floor1Group, -2.8, Y1, -13, Math.PI / 2, 0x78350f);
+      addDoorway(floor1Group, -0.2, Y1, -13, Math.PI / 2, 0x78350f);
+
+      // West Exterior Wall (Left wall, full height)
+      addWall(floor1Group, -26, Y1, 0, 0.4, WALL_H, 26.4, 0xf2eadf, true);
+      // East Exterior Wall (Right wall, cutaway medium height so Play/Rest rooms shine)
+      addWall(floor1Group, 26, Y1, 0, 0.4, 1.4, 26.4, 0xf2eadf, true);
+      // South Exterior Wall (Front cutaway low wall so South rooms are completely unobstructed)
+      addWall(floor1Group, 0, Y1, 13, 52.4, 1.1, 0.4, 0xf2eadf, true);
+
+      // Interior Room Divider Walls (Floor 1)
+      // Reception / Toilet divider (X = -9, Z: -13 to -2.2)
+      addWall(floor1Group, -9, Y1, -7.6, 0.25, 2.8, 10.8, 0xe2e8f0);
+      // Toilet / Stair Lobby divider (X = -3, Z: -13 to -2.2)
+      addWall(floor1Group, -3, Y1, -8.3, 0.25, 2.8, 9.4, 0xe2e8f0);
+      // Stair Lobby / Play Room divider (X = +7, Z: -13 to -2.2)
+      addWall(floor1Group, 7, Y1, -7.6, 0.25, 2.8, 10.8, 0xe2e8f0);
+
+      // South Wing Dividers: Small Meeting / Pantry (X = -9) & Pantry / Rest Room (X = +7)
+      addGlassPartition(floor1Group, -9, Y1, 7.6, 0.2, 2.4, 10.8);
+      addWall(floor1Group, 7, Y1, 7.6, 0.25, 2.4, 10.8, 0xe2e8f0);
+
+      // Corridor Divider Walls with wide open doorways
+      addGlassPartition(floor1Group, -17.5, Y1, -2.2, 14.0, 2.1, 0.18); // Reception front glass
+      addGlassPartition(floor1Group, -17.5, Y1, 2.2, 14.0, 2.1, 0.18);  // Small meeting front glass
+
+      // --- Floor 1 Furniture & Props ---
+      // 1) Reception & Waiting Area (X: -26 to -9, Z: -13 to -2.2)
+      const recDesk = new THREE.Group();
+      recDesk.position.set(-19.5, 0, -6.5);
+      const rMain = createClayBox(4.2, 1.05, 1.1, 0xf8fafc);
+      rMain.position.y = 0.525;
+      const rAccent = createClayBox(4.3, 0.32, 1.16, 0x3b82f6);
+      rAccent.position.y = 0.85;
+      const rSide = createClayBox(1.1, 1.05, 2.2, 0xf8fafc);
+      rSide.position.set(1.55, 0.525, -1.1);
+      const rPC = createClayBox(0.75, 0.5, 0.08, 0x1e293b);
+      rPC.position.set(-0.5, 1.32, -0.1);
+      recDesk.add(rMain, rAccent, rSide, rPC, createOfficeChair(-0.5, 0, -1.1, 0, 0x1d4ed8));
+      floor1Group.add(recDesk);
+      registerInteractive(recDesk, {
+        name: 'Mansion Reception Desk',
+        desc: 'Welcome center & visitor check-in',
+        action: 'reception',
+        worldPos: new THREE.Vector3(-19.5, 0, -5.0)
+      });
+
+      // Waiting Room Sofas & Coffee Table
+      floor1Group.add(createSofa(-13.2, 0, -9.2, 0, 0x0ea5e9, 2.8));
+      floor1Group.add(createSofa(-11.2, 0, -6.2, -Math.PI / 2, 0x38bdf8, 2.5));
+      const waitTbl = createClayBox(1.5, 0.4, 0.9, 0xd97706);
+      waitTbl.position.set(-13.2, 0.2, -6.5);
+      floor1Group.add(waitTbl);
+
+      // Notice Board / Live TV KPI Dashboard on North Reception Wall
+      floor1Group.add(createTvDashboard(-17.5, 0, -12.75, 0));
+      floor1Group.add(createPottedPlant(-24.8, 0, -11.8, 1.1));
+      floor1Group.add(createPottedPlant(-10.0, 0, -11.8, 1.0));
+
+      activitySlots.reception.push(
+        new THREE.Vector3(-19.5, 0, -7.8),
+        new THREE.Vector3(-13.2, 0, -8.2),
+        new THREE.Vector3(-17.5, 0, -10.5)
+      );
+
+      // 2) Small Meeting Room (South-West: X: -26 to -9, Z: +2.2 to +13)
+      floor1Group.add(createMeetingRoomSet(-17.5, 0, 7.6, false));
+      floor1Group.add(createPottedPlant(-24.8, 0, 3.4, 0.95));
+      activitySlots.meeting.push(
+        new THREE.Vector3(-18.5, 0, 6.2),
+        new THREE.Vector3(-16.5, 0, 6.2),
+        new THREE.Vector3(-18.5, 0, 9.0)
+      );
+
+      // 3) Floor 1 Restroom / Toilet (X: -9 to -3, Z: -13 to -2.2)
+      createRestroomSet(floor1Group, -6.0, 0, -8.2);
+
+      // 4) Central Staircase connecting Floor 1 (Y=0) to Floor 2 (Y=5.4) (X: +2.2 to +6.2, Z: -11.5 to -3.0)
+      buildMainStaircase(floor1Group, 4.2, 0, -3.5, Y2);
+
+      // 5) Pantry & Dining Room (South-Center: X: -9 to +7, Z: +2.2 to +13)
+      floor1Group.add(createPantryStation(-1.0, 0, 11.8));
+      floor1Group.add(createDiningSet(-4.2, 0, 6.4));
+      floor1Group.add(createDiningSet(2.4, 0, 6.4));
+
+      activitySlots.coffee.push(
+        new THREE.Vector3(-0.8, 0, 10.4),
+        new THREE.Vector3(2.8, 0, 10.4)
+      );
+      activitySlots.eat.push(
+        new THREE.Vector3(-5.2, 0, 5.4),
+        new THREE.Vector3(-3.2, 0, 5.4),
+        new THREE.Vector3(1.4, 0, 5.4),
+        new THREE.Vector3(3.4, 0, 5.4)
+      );
+
+      // 6) Play Room (North-East: X: +7 to +26, Z: -13 to -2.2)
+      floor1Group.add(createPingPongTable(12.2, 0, -7.6));
+      floor1Group.add(createGameRoomZone(20.5, 0, -7.8));
+      floor1Group.add(createPottedPlant(8.2, 0, -11.8, 1.0));
+
+      activitySlots.pingpong.push(
+        new THREE.Vector3(10.0, 0, -7.6),
+        new THREE.Vector3(14.4, 0, -7.6)
+      );
+      activitySlots.gaming.push(
+        new THREE.Vector3(19.8, 0, -6.5),
+        new THREE.Vector3(21.2, 0, -6.5)
+      );
+
+      // 7) Rest / Nap Room (South-East: X: +7 to +26, Z: +2.2 to +13)
+      floor1Group.add(createBed(11.0, 0, 10.5, Math.PI, 0x38bdf8));
+      floor1Group.add(createBed(15.5, 0, 10.5, Math.PI, 0xf472b6));
+      floor1Group.add(createSofa(21.2, 0, 9.8, Math.PI, 0xa78bfa, 2.6));
+      floor1Group.add(createSofa(22.5, 0, 5.8, -Math.PI / 2, 0xfbbf24, 2.1));
+      // Warm Floor Lamp
+      const lampPole = createClayBox(0.14, 1.9, 0.14, 0x78350f);
+      lampPole.position.set(18.2, 0.95, 11.4);
+      const lampShade = createClayBox(0.55, 0.42, 0.55, 0xfef08a, {
+        emissive: 0xf59e0b,
+        emissiveIntensity: 0.65
+      });
+      lampShade.position.set(18.2, 1.95, 11.4);
+      floor1Group.add(lampPole, lampShade);
+
+      activitySlots.rest.push(
+        new THREE.Vector3(11.0, 0, 10.5),
+        new THREE.Vector3(15.5, 0, 10.5),
+        new THREE.Vector3(21.2, 0, 9.5)
+      );
+
+      // Corridor Plants & Wall Art on Floor 1
+      floor1Group.add(createPottedPlant(-24.8, 0, 0, 0.85));
+      floor1Group.add(createPottedPlant(24.8, 0, 0, 0.85));
+
+      // --------------------------------------------------------------------------
+      // C. FLOOR 2 ARCHITECTURE & ROOMS (Y = 5.4)
+      // --------------------------------------------------------------------------
+      // Floor 2 Slab (with cutout opening for the Stairwell at X: +2.0 to +6.4, Z: -11.8 to -3.0)
+      const f2SlabLeft = createClayBox(28.0, 0.35, 26.4, 0x475569);
+      f2SlabLeft.position.set(-12.0, Y2 - 0.175, 0);
+      const f2SlabRight = createClayBox(19.6, 0.35, 26.4, 0x475569);
+      f2SlabRight.position.set(16.2, Y2 - 0.175, 0);
+      const f2SlabStairFront = createClayBox(4.4, 0.35, 16.0, 0x475569);
+      f2SlabStairFront.position.set(4.2, Y2 - 0.175, 5.0);
+      const f2SlabStairBack = createClayBox(4.4, 0.35, 1.4, 0x475569);
+      f2SlabStairBack.position.set(4.2, Y2 - 0.175, -12.5);
+      floor2Group.add(f2SlabLeft, f2SlabRight, f2SlabStairFront, f2SlabStairBack);
+
+      // Stairwell Safety Railings on Floor 2
+      addGlassPartition(floor2Group, 2.0, Y2, -7.4, 0.15, 1.1, 8.8);
+      addGlassPartition(floor2Group, 6.4, Y2, -7.4, 0.15, 1.1, 8.8);
+
+      // Floor 2 Central Corridor (Z: -2.2 to +2.2, X: -26 to +26)
+      const f2Corr = new THREE.Mesh(
+        new THREE.BoxGeometry(52, 0.08, 4.4),
+        tiledMat('corridor_tile', 26, 2)
+      );
+      f2Corr.position.set(0, Y2 + 0.04, 0);
+      f2Corr.receiveShadow = true;
+      floor2Group.add(f2Corr);
+
+      // Floor 2 Exterior Walls (Cutaway front/right for unobstructed isometric sightlines)
+      addWall(floor2Group, 0, Y2, -13, 52.4, WALL_H, 0.4, 0xf2eadf, true);
+      addWall(floor2Group, -26, Y2, 0, 0.4, WALL_H, 26.4, 0xf2eadf, true);
+      addWall(floor2Group, 26, Y2, 0, 0.4, 1.2, 26.4, 0xf2eadf, true);
+      addWall(floor2Group, 0, Y2, 13, 52.4, 1.0, 0.4, 0xf2eadf, true);
+
+      // --- 7 DEPARTMENT OFFICE ROOMS ON FLOOR 2 ---
+      // North Wing Offices (5 offices: X from -26 to +1.5, and X from +13.5 to +26)
+      const northOffices = [
+        { name: 'Engineering Dept', x1: -26.0, x2: -19.2, color: 0x3b82f6, dual: true, laptop: false },
+        { name: 'UI/UX Design Dept', x1: -19.2, x2: -12.4, color: 0xec4899, dual: true, laptop: true },
+        { name: 'Product & AI Dept', x1: -12.4, x2: -5.6, color: 0x8b5cf6, dual: true, laptop: false },
+        { name: 'Marketing Dept', x1: -5.6, x2: 1.5, color: 0xf59e0b, dual: false, laptop: true },
+        { name: 'Operations Dept', x1: 13.5, x2: 26.0, color: 0x10b981, dual: true, laptop: false }
+      ];
+
+      northOffices.forEach((off, idx) => {
+        const w = off.x2 - off.x1;
+        const cx = (off.x1 + off.x2) / 2;
+        const carpet = new THREE.Mesh(
+          new THREE.BoxGeometry(w - 0.1, 0.08, 10.7),
+          tiledMat('office_carpet', Math.round(w / 2), 5)
+        );
+        carpet.position.set(cx, Y2 + 0.04, -7.6);
+        carpet.receiveShadow = true;
+        floor2Group.add(carpet);
+
+        // Divider wall on right edge
+        addGlassPartition(floor2Group, off.x2, Y2, -7.6, 0.18, 2.2, 10.8);
+
+        // Two workstations per office room
+        floor2Group.add(createWorkstation(cx - w * 0.22, Y2, -9.2, 0, {
+          deptName: off.name,
+          dual: off.dual,
+          hasLaptop: off.laptop
+        }));
+        floor2Group.add(createWorkstation(cx + w * 0.22, Y2, -5.6, Math.PI, {
+          deptName: off.name,
+          dual: false,
+          hasLaptop: !off.laptop
+        }));
+
+        activitySlots.work.push(
+          new THREE.Vector3(cx - w * 0.22, Y2, -8.3),
+          new THREE.Vector3(cx + w * 0.22, Y2, -6.5)
+        );
+      });
+
+      // Floor 2 Restroom / Toilet (North Wing: X: +7.0 to +13.5, Z: -13 to -2.2)
+      const bath2Floor = new THREE.Mesh(
+        new THREE.BoxGeometry(6.4, 0.08, 10.7),
+        tiledMat('bath_tile', 4, 7)
+      );
+      bath2Floor.position.set(10.25, Y2 + 0.04, -7.6);
+      bath2Floor.receiveShadow = true;
+      floor2Group.add(bath2Floor);
+      addWall(floor2Group, 7.0, Y2, -7.6, 0.22, 2.4, 10.8, 0xe2e8f0);
+      addWall(floor2Group, 13.5, Y2, -7.6, 0.22, 2.4, 10.8, 0xe2e8f0);
+      createRestroomSet(floor2Group, 10.25, Y2, -8.2);
+
+      // South Wing Offices #6 & #7 (X: -26 to -18.5 and -18.5 to -11.0, Z: +2.2 to +13)
+      const southOffices = [
+        { name: 'Finance Dept', x1: -26.0, x2: -18.5, dual: true, laptop: false },
+        { name: 'HR & People Dept', x1: -18.5, x2: -11.0, dual: false, laptop: true }
+      ];
+      southOffices.forEach(off => {
+        const w = off.x2 - off.x1;
+        const cx = (off.x1 + off.x2) / 2;
+        const carpet = new THREE.Mesh(
+          new THREE.BoxGeometry(w - 0.1, 0.08, 10.7),
+          tiledMat('office_carpet', Math.round(w / 2), 5)
+        );
+        carpet.position.set(cx, Y2 + 0.04, 7.6);
+        carpet.receiveShadow = true;
+        floor2Group.add(carpet);
+
+        addGlassPartition(floor2Group, off.x2, Y2, 7.6, 0.18, 2.2, 10.8);
+        floor2Group.add(createWorkstation(cx - w * 0.2, Y2, 9.2, Math.PI, {
+          deptName: off.name,
+          dual: off.dual,
+          hasLaptop: off.laptop
+        }));
+        floor2Group.add(createWorkstation(cx + w * 0.2, Y2, 5.5, 0, {
+          deptName: off.name,
+          dual: false,
+          hasLaptop: true
+        }));
+
+        activitySlots.work.push(
+          new THREE.Vector3(cx - w * 0.2, Y2, 8.3),
+          new THREE.Vector3(cx + w * 0.2, Y2, 6.4)
+        );
+      });
+
+      // --- 1 EXECUTIVE ROOM (Floor 2 South-Center: X: -11.0 to +5.0, Z: +2.2 to +13) ---
+      const execFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(15.9, 0.08, 10.7),
+        tiledMat('exec_carpet', 8, 5)
+      );
+      execFloor.position.set(-3.0, Y2 + 0.04, 7.6);
+      execFloor.receiveShadow = true;
+      floor2Group.add(execFloor);
+      addWall(floor2Group, 5.0, Y2, 7.6, 0.25, 2.4, 10.8, 0xd6c8b4);
+
+      // Grand Executive Desk + Dual Monitors + Plush Sofa + Bookshelf
+      floor2Group.add(createWorkstation(-4.5, Y2, 8.6, Math.PI, {
+        deptName: 'CEO Executive Suite',
+        isExec: true,
+        dual: true,
+        hasLaptop: true
+      }));
+      floor2Group.add(createSofa(1.5, Y2, 9.5, Math.PI, 0x991b1b, 2.8));
+      const execCoffeeTbl = createClayBox(1.6, 0.38, 0.85, 0x5c280b);
+      execCoffeeTbl.position.set(1.5, Y2 + 0.19, 7.8);
+      // Executive Bookshelf
+      const shelf = createClayBox(2.6, 2.3, 0.55, 0x5c280b);
+      shelf.position.set(-8.5, Y2 + 1.15, 12.2);
+      floor2Group.add(execCoffeeTbl, shelf, createPottedPlant(-9.8, Y2, 3.5, 1.15));
+
+      activitySlots.work.push(new THREE.Vector3(-4.5, Y2, 7.6));
+
+      // --- 1 BIG MEETING ROOM (Floor 2 South-East: X: +5.0 to +26.0, Z: +2.2 to +13) ---
+      const bigMeetFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(20.9, 0.08, 10.7),
+        tiledMat('office_carpet', 10, 5, 0xe2e8f0)
+      );
+      bigMeetFloor.position.set(15.5, Y2 + 0.04, 7.6);
+      bigMeetFloor.receiveShadow = true;
+      floor2Group.add(bigMeetFloor);
+
+      floor2Group.add(createMeetingRoomSet(14.5, Y2, 7.6, true));
+      floor2Group.add(createPottedPlant(24.5, Y2, 3.5, 1.15));
+      floor2Group.add(createPottedPlant(24.5, Y2, 11.6, 1.15));
+
+      activitySlots.meeting.push(
+        new THREE.Vector3(12.5, Y2, 5.8),
+        new THREE.Vector3(14.5, Y2, 5.8),
+        new THREE.Vector3(16.5, Y2, 5.8),
+        new THREE.Vector3(13.5, Y2, 9.4),
+        new THREE.Vector3(15.5, Y2, 9.4)
+      );
+    }
+
+    // --- Main Staircase Builder (Connects Y1=0 to Y2=5.4) ---
+    function buildMainStaircase(parent, x, yStart, zStart, yEnd) {
+      const steps = 14;
+      const totalRise = yEnd - yStart;
+      const totalRun = 7.6;
+      const stepH = totalRise / steps;
+      const stepD = totalRun / steps;
+
+      const stairGroup = new THREE.Group();
+      for (let i = 0; i < steps; i++) {
+        const step = createClayBox(2.8, stepH * (i + 1), stepD + 0.04, i % 2 === 0 ? 0xd8a878 : 0xc89666);
+        step.position.set(x, yStart + (stepH * (i + 1)) / 2, zStart - i * stepD);
+        stairGroup.add(step);
+      }
+
+      // Handrails
+      [-1.35, 1.35].forEach(rx => {
+        const rail = createClayBox(0.12, 0.14, Math.hypot(totalRise, totalRun), 0x475569);
+        rail.position.set(x + rx, yStart + totalRise / 2 + 0.85, zStart - totalRun / 2);
+        rail.rotation.x = Math.atan2(totalRise, totalRun);
+        stairGroup.add(rail);
+      });
+
+      parent.add(stairGroup);
+    }
+
+    // ============================================================================
+    // 5. ARTICULATED 3D CLAY AVATARS & HUMAN-LIKE AI SYSTEM
+    // ============================================================================
+    const AVATAR_PROFILES = [
+      { name: 'Maya Lin', role: 'Lead Architect', dept: 'Engineering', skin: 0xf4c29f, hair: 0x1e1b18, shirt: 0x3b82f6, pants: 0x1e293b, hairStyle: 'bun', homeFloor: 2 },
+      { name: 'Leo Vance', role: 'Creative Director', dept: 'Design', skin: 0xd99b72, hair: 0x4a2e1b, shirt: 0xec4899, pants: 0x334155, hairStyle: 'spiky', homeFloor: 2 },
+      { name: 'Tariq Hassan', role: 'CEO & Founder', dept: 'Executive', skin: 0x8d5524, hair: 0x111111, shirt: 0x991b1b, pants: 0x0f172a, hairStyle: 'neat', homeFloor: 2 },
+      { name: 'Sora Takahashi', role: 'Frontend Dev', dept: 'Engineering', skin: 0xfbe0c8, hair: 0x2563eb, shirt: 0x0ea5e9, pants: 0x1e293b, hairStyle: 'bob', homeFloor: 2 },
+      { name: 'Elena Rostova', role: 'Receptionist', dept: 'Front Desk', skin: 0xf7d1b5, hair: 0xd97706, shirt: 0x10b981, pants: 0x1f2937, hairStyle: 'long', homeFloor: 1 },
+      { name: 'Marcus Cole', role: 'Product Lead', dept: 'Product', skin: 0x6b3e26, hair: 0x09090b, shirt: 0x8b5cf6, pants: 0x27272a, hairStyle: 'fade', homeFloor: 2 },
+      { name: 'Chloe Bennett', role: 'HR Manager', dept: 'People', skin: 0xf2c6a5, hair: 0xb45309, shirt: 0xf59e0b, pants: 0x334155, hairStyle: 'bun', homeFloor: 2 },
+      { name: 'Kenji Sato', role: 'Game & QA Eng', dept: 'Operations', skin: 0xe8b892, hair: 0x18181b, shirt: 0x14b8a6, pants: 0x1e293b, hairStyle: 'spiky', homeFloor: 2 },
+      { name: 'Nadia Putri', role: 'Finance Analyst', dept: 'Finance', skin: 0xc6865c, hair: 0x291d18, shirt: 0xf43f5e, pants: 0x1e293b, hairStyle: 'long', homeFloor: 2 },
+      { name: 'Samir Patel', role: 'Marketing Lead', dept: 'Marketing', skin: 0x9c623e, hair: 0x171717, shirt: 0x6366f1, pants: 0x0f172a, hairStyle: 'neat', homeFloor: 2 }
+    ];
+
+    function createClayAvatarMesh(profile, index) {
+      const root = new THREE.Group();
+
+      // Soft Clay Material helper (slightly subsurface-like warm matte finish)
+      const skinMat = new THREE.MeshStandardMaterial({ color: profile.skin, roughness: 0.58, metalness: 0.02 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: profile.hair, roughness: 0.68, metalness: 0.02 });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: profile.shirt, roughness: 0.65, metalness: 0.04 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: profile.pants, roughness: 0.72, metalness: 0.04 });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
+
+      // Legs (Pivots at hip Y = 0.62)
+      const leftLegPivot = new THREE.Group();
+      leftLegPivot.position.set(-0.14, 0.62, 0);
+      const lLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.5, 0.2), pantsMat);
+      lLeg.position.y = -0.25;
+      lLeg.castShadow = true;
+      const lShoe = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.28), shoeMat);
+      lShoe.position.set(0, -0.54, 0.04);
+      leftLegPivot.add(lLeg, lShoe);
+
+      const rightLegPivot = new THREE.Group();
+      rightLegPivot.position.set(0.14, 0.62, 0);
+      const rLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.5, 0.2), pantsMat);
+      rLeg.position.y = -0.25;
+      rLeg.castShadow = true;
+      const rShoe = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.28), shoeMat);
+      rShoe.position.set(0, -0.54, 0.04);
+      rightLegPivot.add(rLeg, rShoe);
+
+      // Torso (Rounded Clay Sweater/Shirt)
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.62, 0.34), shirtMat);
+      torso.position.y = 0.92;
+      torso.castShadow = true;
+
+      // Collar accent
+      const collar = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.36), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }));
+      collar.position.y = 1.22;
+
+      // Arms (Pivots at shoulder Y = 1.16)
+      const leftArmPivot = new THREE.Group();
+      leftArmPivot.position.set(-0.34, 1.16, 0);
+      const lArm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.44, 0.16), shirtMat);
+      lArm.position.y = -0.2;
+      lArm.castShadow = true;
+      const lHand = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), skinMat);
+      lHand.position.y = -0.45;
+      leftArmPivot.add(lArm, lHand);
+
+      const rightArmPivot = new THREE.Group();
+      rightArmPivot.position.set(0.34, 1.16, 0);
+      const rArm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.44, 0.16), shirtMat);
+      rArm.position.y = -0.2;
+      rArm.castShadow = true;
+      const rHand = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), skinMat);
+      rHand.position.y = -0.45;
+      rightArmPivot.add(rArm, rHand);
+
+      // Head Group (Cute Chibi-Clay Proportions)
+      const headPivot = new THREE.Group();
+      headPivot.position.set(0, 1.26, 0);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.5, 0.5), skinMat);
+      head.position.y = 0.25;
+      head.castShadow = true;
+      headPivot.add(head);
+
+      // Expressive Eyes & Blush Cheeks
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+      const leftEye = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.03), eyeMat);
+      leftEye.position.set(-0.12, 0.26, 0.255);
+      const rightEye = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.03), eyeMat);
+      rightEye.position.set(0.12, 0.26, 0.255);
+
+      const cheekMat = new THREE.MeshBasicMaterial({ color: 0xfb7185 });
+      const cheekL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, 0.02), cheekMat);
+      cheekL.position.set(-0.17, 0.18, 0.252);
+      const cheekR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, 0.02), cheekMat);
+      cheekR.position.set(0.17, 0.18, 0.252);
+
+      // Mouth (changes scale/shape by mood)
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.04, 0.02), new THREE.MeshBasicMaterial({ color: 0x991b1b }));
+      mouth.position.set(0, 0.14, 0.255);
+
+      headPivot.add(leftEye, rightEye, cheekL, cheekR, mouth);
+
+      // Clay Hair Styles
+      const hairCap = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.18, 0.54), hairMat);
+      hairCap.position.set(0, 0.48, -0.01);
+      headPivot.add(hairCap);
+
+      if (profile.hairStyle === 'bun') {
+        const bun = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.24), hairMat);
+        bun.position.set(0, 0.62, -0.15);
+        headPivot.add(bun);
+      } else if (profile.hairStyle === 'spiky') {
+        for (let s = -1; s <= 1; s++) {
+          const spike = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 0.14), hairMat);
+          spike.position.set(s * 0.15, 0.6, 0.05);
+          spike.rotation.z = -s * 0.25;
+          headPivot.add(spike);
+        }
+      } else if (profile.hairStyle === 'long' || profile.hairStyle === 'bob') {
+        const backHair = new THREE.Mesh(
+          new THREE.BoxGeometry(0.58, profile.hairStyle === 'long' ? 0.56 : 0.34, 0.16),
+          hairMat
+        );
+        backHair.position.set(0, profile.hairStyle === 'long' ? 0.24 : 0.34, -0.22);
+        headPivot.add(backHair);
+      }
+
+      // Selection Ring under Avatar
+      const ringGeo = new THREE.RingGeometry(0.42, 0.54, 16);
+      ringGeo.rotateX(-Math.PI / 2);
+      const selRing = new THREE.Mesh(
+        ringGeo,
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, visible: false })
+      );
+      selRing.position.y = 0.06;
+
+      root.add(leftLegPivot, rightLegPivot, torso, collar, leftArmPivot, rightArmPivot, headPivot, selRing);
+
+      return {
+        root,
+        leftLegPivot,
+        rightLegPivot,
+        leftArmPivot,
+        rightArmPivot,
+        headPivot,
+        leftEye,
+        rightEye,
+        mouth,
+        selRing
+      };
+    }
+
+    function initAvatars() {
+      const rosterEl = document.getElementById('avatar-roster');
+      rosterEl.innerHTML = '';
+
+      AVATAR_PROFILES.forEach((prof, idx) => {
+        const rig = createClayAvatarMesh(prof, idx);
+        const startSlot = prof.homeFloor === 1
+          ? activitySlots.reception[0]
+          : activitySlots.work[idx % activitySlots.work.length];
+
+        rig.root.position.copy(startSlot);
+        dynamicGroup.add(rig.root);
+
+        const avatarObj = {
+          id: idx,
+          profile: prof,
+          rig: rig,
+          currentFloor: prof.homeFloor,
+          state: 'working', // 'walking', 'working', 'coffee', 'eating', 'pingpong', 'gaming', 'resting', 'meeting', 'backyard', 'socializing'
+          targetAction: 'work',
+          waypoints: [],
+          stateTimer: 4 + Math.random() * 8,
+          walkPhase: Math.random() * Math.PI * 2,
+          blinkTimer: 2 + Math.random() * 3,
+          energy: 70 + Math.floor(Math.random() * 25),
+          hunger: 65 + Math.floor(Math.random() * 30),
+          social: 75 + Math.floor(Math.random() * 20),
+          bubbleEmoji: '💻',
+          bubbleText: 'Coding & designing',
+          bubbleVisible: true
+        };
+
+        // Clickable Avatar
+        registerInteractive(rig.root, {
+          name: prof.name,
+          desc: `${prof.role} (${prof.dept}) — Click to inspect`,
+          avatarId: idx
+        });
+
+        avatars.push(avatarObj);
+
+        // Add Roster Button
+        const hexColor = '#' + prof.shirt.toString(16).padStart(6, '0');
+        const btn = document.createElement('button');
+        btn.id = `roster-btn-${idx}`;
+        btn.className = 'pixel-btn rounded-xl px-2.5 py-1.5 bg-slate-800/90 flex items-center gap-2 shrink-0';
+        btn.onclick = () => selectAvatar(idx);
+        btn.innerHTML = `
+          <span class="w-3.5 h-3.5 rounded-full inline-block border border-white/40" style="background:${hexColor}"></span>
+          <span class="text-xs font-semibold text-slate-100">${prof.name.split(' ')[0]}</span>
+          <span id="roster-emoji-${idx}" class="text-xs">💻</span>
+        `;
+        rosterEl.appendChild(btn);
+
+        // Create floating DOM bubble element
+        const bubble = document.createElement('div');
+        bubble.id = `bubble-${idx}`;
+        bubble.className = 'absolute -translate-x-1/2 -translate-y-full px-2 py-0.5 rounded-lg bg-slate-900/90 border border-slate-500/80 text-[11px] font-semibold text-white shadow-md whitespace-nowrap flex items-center gap-1 transition-opacity duration-200';
+        bubble.innerHTML = `<span class="b-emoji">💻</span><span class="b-text text-[10px] text-slate-200">Working</span>`;
+        document.getElementById('bubbles-layer').appendChild(bubble);
+        avatarObj.bubbleEl = bubble;
+      });
+    }
+
+    // --- Waypoint Pathfinding (Handles Floor 1 <-> Staircase <-> Floor 2 & Backyard) ---
+    function computeWaypoints(avatar, destVec) {
+      const start = avatar.rig.root.position.clone();
+      const startFloor = start.y > 2.7 ? 2 : 1;
+      const destFloor = destVec.y > 2.7 ? 2 : 1;
+      const pts = [];
+
+      // Step 1: Exit current room into Central Corridor (Z = 0)
+      if (start.z < -13.0) {
+        // Currently in Backyard Park -> walk through Backyard Doorway (X = -1.5, Z = -13)
+        pts.push(new THREE.Vector3(-1.5, 0, -14.2));
+        pts.push(new THREE.Vector3(-1.5, 0, -11.5));
+        pts.push(new THREE.Vector3(-1.5, 0, 0));
+      } else {
+        pts.push(new THREE.Vector3(start.x, startFloor === 2 ? 5.4 : 0, 0));
+      }
+
+      // Step 2: If changing floors, traverse the Central Staircase (X = 4.2)
+      if (startFloor !== destFloor) {
+        if (startFloor === 1 && destFloor === 2) {
+          pts.push(new THREE.Vector3(4.2, 0, 0));
+          pts.push(new THREE.Vector3(4.2, 0, -3.5));
+          pts.push(new THREE.Vector3(4.2, 5.4, -11.1));
+          pts.push(new THREE.Vector3(4.2, 5.4, -12.2));
+          pts.push(new THREE.Vector3(1.5, 5.4, -12.2));
+          pts.push(new THREE.Vector3(1.5, 5.4, 0));
+        } else {
+          pts.push(new THREE.Vector3(1.5, 5.4, 0));
+          pts.push(new THREE.Vector3(1.5, 5.4, -12.2));
+          pts.push(new THREE.Vector3(4.2, 5.4, -12.2));
+          pts.push(new THREE.Vector3(4.2, 5.4, -11.1));
+          pts.push(new THREE.Vector3(4.2, 0, -3.5));
+          pts.push(new THREE.Vector3(4.2, 0, 0));
+        }
+      }
+
+      // Step 3: Travel along destination floor's Central Corridor (Z = 0) to destination X
+      const floorY = destFloor === 2 ? 5.4 : 0;
+      if (destVec.z < -13.0) {
+        // Going out to Backyard Park
+        pts.push(new THREE.Vector3(-1.5, 0, 0));
+        pts.push(new THREE.Vector3(-1.5, 0, -11.5));
+        pts.push(new THREE.Vector3(-1.5, 0, -14.2));
+        pts.push(destVec.clone());
+      } else {
+        pts.push(new THREE.Vector3(destVec.x, floorY, 0));
+        pts.push(destVec.clone());
+      }
+
+      return pts;
+    }
+
+    function sendAvatarToActivity(avatar, actionType) {
+      let slots = activitySlots[actionType] || activitySlots.work;
+      if (!slots || slots.length === 0) slots = activitySlots.work;
+
+      // Pick a slot (for work, prefer their home desk index if available)
+      let chosen;
+      if (actionType === 'work') {
+        chosen = slots[avatar.id % slots.length];
+      } else {
+        chosen = slots[Math.floor(Math.random() * slots.length)];
+      }
+
+      // Slight random offset so avatars don't overlap identically
+      const dest = chosen.clone();
+      if (actionType !== 'work' && actionType !== 'rest') {
+        dest.x += (Math.random() - 0.5) * 0.6;
+        dest.z += (Math.random() - 0.5) * 0.6;
+      }
+
+      avatar.targetAction = actionType;
+      avatar.state = 'walking';
+      avatar.waypoints = computeWaypoints(avatar, dest);
+      setAvatarBubble(avatar, '🚶', `Heading to ${actionType}`);
+    }
+
+    function setAvatarBubble(avatar, emoji, text) {
+      avatar.bubbleEmoji = emoji;
+      avatar.bubbleText = text;
+      const rosterEmoji = document.getElementById(`roster-emoji-${avatar.id}`);
+      if (rosterEmoji) rosterEmoji.textContent = emoji;
+      if (avatar.bubbleEl) {
+        avatar.bubbleEl.querySelector('.b-emoji').textContent = emoji;
+        avatar.bubbleEl.querySelector('.b-text').textContent = text;
+      }
+    }
+
+    function updateAvatars(dt, elapsed) {
+      const WALK_SPEED = 3.6;
+
+      avatars.forEach((av, idx) => {
+        const rig = av.rig;
+
+        // Blinking animation
+        av.blinkTimer -= dt;
+        if (av.blinkTimer <= 0) {
+          rig.leftEye.scale.y = 0.15;
+          rig.rightEye.scale.y = 0.15;
+          if (av.blinkTimer <= -0.14) {
+            rig.leftEye.scale.y = 1.0;
+            rig.rightEye.scale.y = 1.0;
+            av.blinkTimer = 2.5 + Math.random() * 3.5;
+          }
+        }
+
+        // Needs decay & recovery
+        if (av.state === 'working') {
+          av.energy = Math.max(10, av.energy - dt * 0.65);
+          av.hunger = Math.max(10, av.hunger - dt * 0.55);
+        } else if (av.state === 'coffee') {
+          av.energy = Math.min(100, av.energy + dt * 4.5);
+          av.hunger = Math.min(100, av.hunger + dt * 2.0);
+        } else if (av.state === 'eating') {
+          av.hunger = Math.min(100, av.hunger + dt * 5.5);
+          av.social = Math.min(100, av.social + dt * 2.0);
+        } else if (av.state === 'resting') {
+          av.energy = Math.min(100, av.energy + dt * 6.0);
+        } else if (av.state === 'pingpong' || av.state === 'gaming' || av.state === 'socializing') {
+          av.social = Math.min(100, av.social + dt * 5.0);
+          av.energy = Math.max(15, av.energy - dt * 0.3);
+        } else if (av.state === 'backyard') {
+          av.energy = Math.min(100, av.energy + dt * 1.8);
+          av.social = Math.min(100, av.social + dt * 2.2);
+        }
+
+        // Movement & State Machine
+        if (av.state === 'walking' && av.waypoints.length > 0) {
+          const targetPt = av.waypoints[0];
+          const pos = rig.root.position;
+          const dx = targetPt.x - pos.x;
+          const dy = targetPt.y - pos.y;
+          const dz = targetPt.z - pos.z;
+          const dist = Math.hypot(dx, dy, dz);
+
+          if (dist < 0.12) {
+            pos.copy(targetPt);
+            av.waypoints.shift();
+            if (av.waypoints.length === 0) {
+              // Arrived at activity destination!
+              arriveAtActivity(av);
+            }
+          } else {
+            const step = Math.min(dist, WALK_SPEED * dt);
+            pos.x += (dx / dist) * step;
+            pos.y += (dy / dist) * step;
+            pos.z += (dz / dist) * step;
+
+            // Smoothly face walking direction
+            const targetAngle = Math.atan2(dx, dz);
+            rig.root.rotation.y = targetAngle;
+
+            // Clay Walking Limb Animation + Cute Bounce
+            av.walkPhase += dt * 11;
+            const swing = Math.sin(av.walkPhase) * 0.65;
+            rig.leftLegPivot.rotation.x = swing;
+            rig.rightLegPivot.rotation.x = -swing;
+            rig.leftArmPivot.rotation.x = -swing * 0.8;
+            rig.rightArmPivot.rotation.x = swing * 0.8;
+            rig.headPivot.rotation.z = Math.sin(av.walkPhase * 0.5) * 0.08;
+            rig.torso.position.y = 0.92 + Math.abs(Math.cos(av.walkPhase)) * 0.05;
+          }
+        } else {
+          // Idle / Performing Activity Pose
+          rig.leftLegPivot.rotation.x = 0;
+          rig.rightLegPivot.rotation.x = 0;
+          rig.torso.position.y = 0.92;
+
+          if (av.state === 'working' || av.state === 'eating' || av.state === 'gaming') {
+            // Typing / Seated gestures
+            rig.leftArmPivot.rotation.x = -0.75 + Math.sin(elapsed * 8 + idx) * 0.15;
+            rig.rightArmPivot.rotation.x = -0.75 + Math.cos(elapsed * 8 + idx) * 0.15;
+            rig.headPivot.rotation.y = Math.sin(elapsed * 1.5 + idx) * 0.18;
+          } else if (av.state === 'pingpong') {
+            // Swinging ping-pong paddle!
+            rig.rightArmPivot.rotation.x = -0.9 + Math.sin(elapsed * 6.5 + idx) * 0.75;
+            rig.rightArmPivot.rotation.z = Math.cos(elapsed * 6.5 + idx) * 0.3;
+            rig.headPivot.rotation.y = Math.sin(elapsed * 4) * 0.25;
+          } else if (av.state === 'resting') {
+            // Sleeping / Lounging head nod
+            rig.headPivot.rotation.x = 0.25 + Math.sin(elapsed * 1.5) * 0.06;
+            rig.leftArmPivot.rotation.x = 0;
+            rig.rightArmPivot.rotation.x = 0;
+          } else if (av.state === 'socializing' || av.state === 'meeting') {
+            // Expressive hand gestures while talking
+            rig.leftArmPivot.rotation.x = -0.4 + Math.sin(elapsed * 4 + idx) * 0.35;
+            rig.rightArmPivot.rotation.x = -0.4 + Math.cos(elapsed * 3.5 + idx) * 0.35;
+            rig.headPivot.rotation.z = Math.sin(elapsed * 2.5 + idx) * 0.12;
+          } else {
+            rig.leftArmPivot.rotation.x = Math.sin(elapsed * 2 + idx) * 0.08;
+            rig.rightArmPivot.rotation.x = -Math.sin(elapsed * 2 + idx) * 0.08;
+            rig.headPivot.rotation.y = Math.sin(elapsed * 1.2 + idx) * 0.22;
+          }
+
+          // Check Social Proximity with nearby idle avatars
+          if (av.state !== 'resting' && Math.random() < 0.008) {
+            for (let j = 0; j < avatars.length; j++) {
+              if (i !== j && avatars[j].state !== 'walking') {
+                const d = rig.root.position.distanceTo(avatars[j].rig.root.position);
+                if (d < 2.6) {
+                  av.state = 'socializing';
+                  rig.root.lookAt(avatars[j].rig.root.position.x, rig.root.position.y, avatars[j].rig.root.position.z);
+                  const topics = ['💬 Discussing Sprint', '💡 Great Idea!', '😂 Office Joke', '🙌 High Five!'];
+                  const pick = topics[(idx + j) % topics.length];
+                  setAvatarBubble(av, pick.slice(0, 2), pick.slice(3));
+                  break;
+                }
+              }
+            }
+          }
+
+          // Autonomous AI Decision Timer
+          av.stateTimer -= dt;
+          if (av.stateTimer <= 0) {
+            chooseNextAutonomousActivity(av);
+          }
+        }
+
+        av.currentFloor = rig.root.position.y > 2.7 ? 2 : 1;
+      });
+    }
+
+    function arriveAtActivity(av) {
+      const act = av.targetAction;
+      av.stateTimer = 10 + Math.random() * 14;
+
+      switch (act) {
+        case 'work':
+          av.state = 'working';
+          setAvatarBubble(av, '💻', `Working (${av.profile.dept})`);
+          break;
+        case 'coffee':
+          av.state = 'coffee';
+          setAvatarBubble(av, '☕', 'Sipping Espresso');
+          break;
+        case 'eat':
+          av.state = 'eating';
+          setAvatarBubble(av, '🍽️', 'Having Lunch');
+          break;
+        case 'pingpong':
+          av.state = 'pingpong';
+          animatedProps.pingPongActive = true;
+          setAvatarBubble(av, '🏓', 'Ping-Pong Match!');
+          break;
+        case 'gaming':
+          av.state = 'gaming';
+          setAvatarBubble(av, '🎮', 'Playing Console');
+          break;
+        case 'rest':
+          av.state = 'resting';
+          setAvatarBubble(av, '😴', 'Power Nap Zzz...');
+          break;
+        case 'meeting':
+          av.state = 'meeting';
+          setAvatarBubble(av, '📊', 'Team Presentation');
+          break;
+        case 'backyard':
+          av.state = 'backyard';
+          setAvatarBubble(av, '🌳', 'Enjoying Park');
+          break;
+        case 'reception':
+          av.state = 'working';
+          setAvatarBubble(av, '📋', 'Checking KPIs');
+          break;
+      }
+    }
+
+    function chooseNextAutonomousActivity(av) {
+      if (av.energy < 30) {
+        sendAvatarToActivity(av, Math.random() < 0.5 ? 'rest' : 'coffee');
+      } else if (av.hunger < 35) {
+        sendAvatarToActivity(av, 'eat');
+      } else if (av.social < 45) {
+        const fun = ['pingpong', 'gaming', 'backyard'];
+        sendAvatarToActivity(av, fun[Math.floor(Math.random() * fun.length)]);
+      } else {
+        const pool = ['work', 'work', 'coffee', 'meeting', 'backyard', 'pingpong', 'gaming'];
+        if (av.profile.role === 'Receptionist') pool.push('reception', 'reception');
+        sendAvatarToActivity(av, pool[Math.floor(Math.random() * pool.length)]);
+      }
+    }
+
+    // ============================================================================
+    // 6. SCENE INITIALIZATION, LIGHTING & CAMERA CONTROLS
+    // ============================================================================
+    let dirLight, hemiLight, ambientLight;
+
+    function initScene() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x1b2234);
+
+      const container = document.getElementById('canvas-container');
+      const aspect = container.clientWidth / container.clientHeight;
+      const frustumSize = 36;
+
+      camera = new THREE.OrthographicCamera(
+        (-frustumSize * aspect) / 2,
+        (frustumSize * aspect) / 2,
+        frustumSize / 2,
+        -frustumSize / 2,
+        1,
+        250
+      );
+
+      renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      container.appendChild(renderer.domElement);
+
+      applyPixelResolution();
+
+      // Three-point Warm Isometric Lighting
+      ambientLight = new THREE.AmbientLight(0xfff4e6, 0.52);
+      scene.add(ambientLight);
+
+      hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3b2f2f, 0.45);
+      scene.add(hemiLight);
+
+      dirLight = new THREE.DirectionalLight(0xfff1d6, 0.95);
+      dirLight.position.set(28, 46, 26);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 2048;
+      dirLight.shadow.mapSize.height = 2048;
+      dirLight.shadow.camera.near = 5;
+      dirLight.shadow.camera.far = 130;
+      const d = 38;
+      dirLight.shadow.camera.left = -d;
+      dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d;
+      dirLight.shadow.camera.bottom = -d;
+      dirLight.shadow.bias = -0.0005;
+      scene.add(dirLight);
+
+      initProceduralTextures();
+      buildMansionWorld();
+      initAvatars();
+      setupInputEvents();
+    }
+
+    function applyPixelResolution() {
+      const container = document.getElementById('canvas-container');
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      renderer.setSize(w, h, false);
+      // Pixel-art crisp low-res supersampling vs native crispness
+      renderer.setPixelRatio(pixelMode ? 0.52 : Math.min(window.devicePixelRatio, 2));
+    }
+
+    function togglePixelMode() {
+      pixelMode = !pixelMode;
+      const btn = document.getElementById('btn-pixel-mode');
+      btn.textContent = pixelMode ? '👾 Pixel Art: ON' : '✨ HD Clay: ON';
+      btn.classList.toggle('pixel-btn-active', pixelMode);
+      applyPixelResolution();
+      showToast('👾', pixelMode ? 'Retro Pixel-Art Shader Mode Enabled' : 'High-Definition Clay Mode Enabled');
+    }
+
+    function setFloorView(mode) {
+      currentFloorView = mode;
+      ['all', 1, 2].forEach(m => {
+        const b = document.getElementById(`btn-floor-${m}`);
+        if (b) b.classList.toggle('pixel-btn-active', m === mode);
+      });
+
+      if (mode === 'all') {
+        floor1Group.visible = true;
+        floor2Group.visible = true;
+        floor2Group.position.y = 0;
+        camState.desiredTarget.set(0, 2.5, -2);
+      } else if (mode === 1) {
+        floor1Group.visible = true;
+        floor2Group.visible = false;
+        camState.desiredTarget.set(0, 0.5, -2);
+      } else if (mode === 2) {
+        floor1Group.visible = true; // Keep Floor 1 base visible underneath
+        floor2Group.visible = true;
+        camState.desiredTarget.set(0, 5.8, 0);
+      }
+      showToast('🏢', mode === 'all' ? 'Viewing All Floors (Cutaway)' : `Focused on Floor ${mode}`);
+    }
+
+    function cycleTimeOfDay() {
+      timeOfDayIndex = (timeOfDayIndex + 1) % 3;
+      const btn = document.getElementById('btn-time-mode');
+      const weatherEl = document.getElementById('sim-weather');
+
+      if (timeOfDayIndex === 0) {
+        scene.background.setHex(0x1b2234);
+        dirLight.color.setHex(0xfff1d6);
+        dirLight.intensity = 0.95;
+        ambientLight.intensity = 0.52;
+        btn.textContent = '🌅 Morning';
+        weatherEl.textContent = '☀️ Morning Breeze';
+      } else if (timeOfDayIndex === 1) {
+        scene.background.setHex(0x281e2c);
+        dirLight.color.setHex(0xffb77c);
+        dirLight.intensity = 1.05;
+        ambientLight.intensity = 0.48;
+        btn.textContent = '🌇 Sunset';
+        weatherEl.textContent = '🌇 Golden Hour';
+      } else {
+        scene.background.setHex(0x0d101b);
+        dirLight.color.setHex(0x7aa2f7);
+        dirLight.intensity = 0.42;
+        ambientLight.intensity = 0.38;
+        btn.textContent = '🌙 Night';
+        weatherEl.textContent = '🌙 Cozy Night Shift';
+      }
+    }
+
+    function focusPreset(preset) {
+      camState.followAvatarId = null;
+      updateFollowButton();
+
+      switch (preset) {
+        case 'overview':
+          setFloorView('all');
+          camState.desiredTarget.set(0, 2.5, -3);
+          camState.desiredZoom = 1.0;
+          camState.azimuth = Math.PI / 4;
+          break;
+        case 'reception':
+          setFloorView(1);
+          camState.desiredTarget.set(-17.5, 0.8, -6.5);
+          camState.desiredZoom = 1.85;
+          break;
+        case 'pantry':
+          setFloorView(1);
+          camState.desiredTarget.set(7.5, 0.8, 1.0);
+          camState.desiredZoom = 1.45;
+          break;
+        case 'backyard':
+          setFloorView('all');
+          camState.desiredTarget.set(-1.5, 0.5, -19.5);
+          camState.desiredZoom = 1.65;
+          break;
+        case 'offices2':
+          setFloorView(2);
+          camState.desiredTarget.set(-12.5, 5.8, -6.5);
+          camState.desiredZoom = 1.55;
+          break;
+        case 'exec2':
+          setFloorView(2);
+          camState.desiredTarget.set(6.5, 5.8, 7.6);
+          camState.desiredZoom = 1.55;
+          break;
+      }
+    }
+
+    // ============================================================================
+    // 7. INTERACTION, SELECTION & UI UPDATES
+    // ============================================================================
+    function selectAvatar(id) {
+      selectedAvatarId = id;
+      avatars.forEach(a => {
+        a.rig.selRing.material.visible = (a.id === id);
+        const btn = document.getElementById(`roster-btn-${a.id}`);
+        if (btn) btn.classList.toggle('pixel-btn-active', a.id === id);
+      });
+
+      const av = avatars[id];
+      const insp = document.getElementById('avatar-inspector');
+      insp.classList.remove('hidden');
+
+      const hexColor = '#' + av.profile.shirt.toString(16).padStart(6, '0');
+      const badge = document.getElementById('insp-avatar-badge');
+      badge.style.backgroundColor = hexColor;
+      badge.textContent = av.bubbleEmoji;
+
+      document.getElementById('insp-name').textContent = av.profile.name;
+      document.getElementById('insp-role').textContent = `${av.profile.role} • ${av.profile.dept}`;
+      updateInspectorStats();
+    }
+
+    function deselectAvatar() {
+      selectedAvatarId = null;
+      camState.followAvatarId = null;
+      updateFollowButton();
+      avatars.forEach(a => {
+        a.rig.selRing.material.visible = false;
+        const btn = document.getElementById(`roster-btn-${a.id}`);
+        if (btn) btn.classList.remove('pixel-btn-active');
+      });
+      document.getElementById('avatar-inspector').classList.add('hidden');
+    }
+
+    function toggleFollowAvatar() {
+      if (selectedAvatarId === null) return;
+      camState.followAvatarId = camState.followAvatarId === selectedAvatarId ? null : selectedAvatarId;
+      updateFollowButton();
+    }
+
+    function updateFollowButton() {
+      const btn = document.getElementById('btn-follow-avatar');
+      if (!btn) return;
+      const active = camState.followAvatarId !== null;
+      btn.textContent = active ? '🎥 Follow Camera: ON' : '🎥 Follow Camera: OFF';
+      btn.classList.toggle('pixel-btn-active', active);
+    }
+
+    function commandSelectedAvatar(action) {
+      if (selectedAvatarId === null) return;
+      const av = avatars[selectedAvatarId];
+      sendAvatarToActivity(av, action);
+      showToast('🎯', `Sent ${av.profile.name.split(' ')[0]} to ${action.toUpperCase()}`);
+    }
+
+    function updateInspectorStats() {
+      if (selectedAvatarId === null) return;
+      const av = avatars[selectedAvatarId];
+      document.getElementById('insp-activity').textContent = `${av.bubbleEmoji} ${av.bubbleText} (Floor ${av.currentFloor})`;
+
+      const e = Math.round(av.energy);
+      const h = Math.round(av.hunger);
+      const s = Math.round(av.social);
+
+      document.getElementById('insp-energy-val').textContent = `${e}%`;
+      document.getElementById('insp-energy-bar').style.width = `${e}%`;
+      document.getElementById('insp-hunger-val').textContent = `${h}%`;
+      document.getElementById('insp-hunger-bar').style.width = `${h}%`;
+      document.getElementById('insp-social-val').textContent = `${s}%`;
+      document.getElementById('insp-social-bar').style.width = `${s}%`;
+
+      const moodEl = document.getElementById('insp-mood');
+      if (e < 35) {
+        moodEl.textContent = '😴 Sleepy — Needs Coffee or Nap';
+      } else if (h < 35) {
+        moodEl.textContent = '🍽️ Hungry — Craving Pantry Snacks';
+      } else if (s > 80) {
+        moodEl.textContent = '😄 Inspired & Social';
+      } else {
+        moodEl.textContent = '🙂 Focused & Steady';
+      }
+    }
+
+    function showToast(icon, text) {
+      const box = document.getElementById('toast-box');
+      document.getElementById('toast-icon').textContent = icon;
+      document.getElementById('toast-text').textContent = text;
+      box.style.opacity = '1';
+      clearTimeout(box._timer);
+      box._timer = setTimeout(() => {
+        box.style.opacity = '0';
+      }, 2400);
+    }
+
+    function setupInputEvents() {
+      const dom = renderer.domElement;
+
+      dom.addEventListener('contextmenu', e => e.preventDefault());
+
+      let downPos = { x: 0, y: 0 };
+
+      dom.addEventListener('pointerdown', e => {
+        camState.isDragging = true;
+        camState.dragMode = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit';
+        camState.prevMouse = { x: e.clientX, y: e.clientY };
+        downPos = { x: e.clientX, y: e.clientY };
+      });
+
+      window.addEventListener('pointermove', e => {
+        // Update hover raycast
+        const rect = dom.getBoundingClientRect();
+        mouseNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouseNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+        if (camState.isDragging) {
+          const dx = e.clientX - camState.prevMouse.x;
+          const dy = e.clientY - camState.prevMouse.y;
+          camState.prevMouse = { x: e.clientX, y: e.clientY };
+
+          if (camState.dragMode === 'orbit') {
+            camState.azimuth -= dx * 0.007;
+            camState.elevation = Math.max(0.28, Math.min(1.15, camState.elevation + dy * 0.006));
+          } else {
+            camState.followAvatarId = null;
+            updateFollowButton();
+            const panSpeed = 0.045 / camState.zoom;
+            const right = new THREE.Vector3(Math.cos(camState.azimuth), 0, -Math.sin(camState.azimuth));
+            const forward = new THREE.Vector3(-Math.sin(camState.azimuth), 0, -Math.cos(camState.azimuth));
+            camState.desiredTarget.addScaledVector(right, -dx * panSpeed);
+            camState.desiredTarget.addScaledVector(forward, dy * panSpeed);
+          }
+        } else {
+          handleHoverTooltip(e.clientX, e.clientY);
+        }
+      });
+
+      window.addEventListener('pointerup', e => {
+        const moveDist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+        camState.isDragging = false;
+        if (moveDist < 5) {
+          handleSceneClick();
+        }
+      });
+
+      dom.addEventListener('wheel', e => {
+        e.preventDefault();
+        const factor = e.deltaY > 0 ? 0.9 : 1.11;
+        camState.desiredZoom = Math.max(0.55, Math.min(3.2, camState.desiredZoom * factor));
+      }, { passive: false });
+
+      window.addEventListener('resize', () => {
+        const container = document.getElementById('canvas-container');
+        const aspect = container.clientWidth / container.clientHeight;
+        const frustumSize = 36;
+        camera.left = (-frustumSize * aspect) / 2;
+        camera.right = (frustumSize * aspect) / 2;
+        camera.top = frustumSize / 2;
+        camera.bottom = -frustumSize / 2;
+        camera.updateProjectionMatrix();
+        applyPixelResolution();
+      });
+    }
+
+    function handleHoverTooltip(clientX, clientY) {
+      raycaster.setFromCamera(mouseNDC, camera);
+      const hits = raycaster.intersectObjects(interactiveObjects, true);
+      const tip = document.getElementById('hover-tooltip');
+
+      if (hits.length > 0 && hits[0].object.userData.interactive) {
+        const data = hits[0].object.userData.interactive;
+        document.getElementById('tooltip-title').textContent = data.name;
+        document.getElementById('tooltip-sub').textContent = data.desc;
+        tip.style.left = `${clientX + 14}px`;
+        tip.style.top = `${clientY + 14}px`;
+        tip.classList.remove('hidden');
+        document.body.style.cursor = 'pointer';
+      } else {
+        tip.classList.add('hidden');
+        document.body.style.cursor = 'default';
+      }
+    }
+
+    function handleSceneClick() {
+      raycaster.setFromCamera(mouseNDC, camera);
+      const hits = raycaster.intersectObjects(interactiveObjects, true);
+      if (hits.length === 0) return;
+
+      const data = hits[0].object.userData.interactive;
+      if (!data) return;
+
+      if (data.avatarId !== undefined) {
+        selectAvatar(data.avatarId);
+      } else if (data.action) {
+        // Trigger object-specific interactive feedback + command selected (or nearest) avatar
+        if (data.action === 'pingpong') {
+          animatedProps.pingPongActive = !animatedProps.pingPongActive;
+          showToast('🏓', animatedProps.pingPongActive ? 'Ping-Pong Match Started!' : 'Ping-Pong Paused');
+        } else if (data.action === 'coffee') {
+          showToast('☕', 'Fresh Espresso Brewing!');
+        } else {
+          showToast('✨', `Interacted with ${data.name}`);
+        }
+
+        const targetAv = selectedAvatarId !== null
+          ? avatars[selectedAvatarId]
+          : avatars[Math.floor(Math.random() * avatars.length)];
+        sendAvatarToActivity(targetAv, data.action);
+      }
+    }
+
+    // ============================================================================
+    // 8. MAIN ANIMATION LOOP
+    // ============================================================================
+    const clock = new THREE.Clock();
+
+    function updateCamera(dt) {
+      if (camState.followAvatarId !== null) {
+        const av = avatars[camState.followAvatarId];
+        if (av) {
+          camState.desiredTarget.copy(av.rig.root.position);
+          camState.desiredTarget.y += 1.2;
+        }
+      }
+
+      camState.target.lerp(camState.desiredTarget, Math.min(1, dt * 6));
+      camState.zoom += (camState.desiredZoom - camState.zoom) * Math.min(1, dt * 8);
+      camera.zoom = camState.zoom;
+      camera.updateProjectionMatrix();
+
+      const cosE = Math.cos(camState.elevation);
+      const sinE = Math.sin(camState.elevation);
+      const sinA = Math.sin(camState.azimuth);
+      const cosA = Math.cos(camState.azimuth);
+
+      camera.position.set(
+        camState.target.x + camState.distance * cosE * sinA,
+        camState.target.y + camState.distance * sinE,
+        camState.target.z + camState.distance * cosE * cosA
+      );
+      camera.lookAt(camState.target);
+    }
+
+    function updatePropsAndBubbles(dt, elapsed) {
+      // 1. Ping-Pong Ball Bouncing Arc
+      if (animatedProps.pingPongBall && animatedProps.pingPongActive) {
+        animatedProps.pingPongTime += dt * 4.5;
+        const t = animatedProps.pingPongTime;
+        animatedProps.pingPongBall.position.x = Math.sin(t) * 1.35;
+        animatedProps.pingPongBall.position.y = 0.98 + Math.abs(Math.cos(t * 2)) * 0.36;
+        animatedProps.pingPongBall.position.z = Math.sin(t * 0.5) * 0.38;
+      }
+
+      // 2. Coffee Machine Rising Steam
+      animatedProps.coffeeSteam.forEach(p => {
+        const cycle = (elapsed * 0.75 + p.offset) % 1;
+        p.mesh.position.y = p.baseY + cycle * 0.85;
+        p.mesh.material.opacity = (1 - cycle) * 0.65;
+        p.mesh.scale.setScalar(0.7 + cycle * 0.8);
+      });
+
+      // 3. Project 3D Avatar Head Positions to 2D Speech/Emotion Bubbles
+      const container = document.getElementById('canvas-container');
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      const tempVec = new THREE.Vector3();
+
+      avatars.forEach(av => {
+        const el = av.bubbleEl;
+        if (!el) return;
+
+        // Hide Floor 2 bubbles when viewing Floor 1 Only
+        if (currentFloorView === 1 && av.currentFloor === 2) {
+          el.style.display = 'none';
+          return;
+        }
+
+        tempVec.copy(av.rig.root.position);
+        tempVec.y += 2.05;
+        tempVec.project(camera);
+
+        if (tempVec.z > 1) {
+          el.style.display = 'none';
+        } else {
+          el.style.display = 'flex';
+          const sx = (tempVec.x * 0.5 + 0.5) * w;
+          const sy = (-(tempVec.y * 0.5) + 0.5) * h;
+          el.style.left = `${sx}px`;
+          el.style.top = `${sy}px`;
+          el.style.opacity = (selectedAvatarId === av.id || camState.zoom > 1.15) ? '1' : '0.82';
+        }
+      });
+
+      // 4. Advance Simulation Clock
+      simMinutes += dt * 1.5;
+      const totalMins = Math.floor(simMinutes) % (24 * 60);
+      const hrs24 = Math.floor(totalMins / 60);
+      const mins = totalMins % 60;
+      const ampm = hrs24 >= 12 ? 'PM' : 'AM';
+      const hrs12 = hrs24 % 12 === 0 ? 12 : hrs24 % 12;
+      document.getElementById('sim-clock').textContent =
+        `${String(hrs12).padStart(2, '0')}:${String(mins).padStart(2, '0')} ${ampm}`;
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      updateAvatars(dt, elapsed);
+      updatePropsAndBubbles(dt, elapsed);
+      updateCamera(dt);
+      if (selectedAvatarId !== null) updateInspectorStats();
+
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      initScene();
+      animate();
+    };
+  </script>
+</body>
+</html>
