@@ -1,291 +1,68 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Virtual Office — Three.js</title>
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEO OFFICE AI — Phase 1</title>
 <style>
-  :root { color-scheme: dark; }
-  * { box-sizing: border-box; }
-  body { margin: 0; overflow: hidden; background: #101827; font-family: Inter, system-ui, Arial, sans-serif; }
-  #scene { width: 100vw; height: 100vh; display: block; }
-  .panel {
-    position: fixed; z-index: 5; left: 16px; top: 16px; width: min(330px, calc(100vw - 32px));
-    padding: 16px; border: 1px solid #42536d; border-radius: 14px;
-    background: rgba(13, 22, 38, .88); color: #edf4ff; backdrop-filter: blur(12px);
-    box-shadow: 0 12px 36px #0007;
-  }
-  .panel h1 { font-size: 17px; margin: 0 0 5px; letter-spacing: .02em; }
-  .panel p { font-size: 12px; line-height: 1.5; color: #aebed5; margin: 0 0 12px; }
-  .controls { display: flex; flex-wrap: wrap; gap: 7px; }
-  button {
-    cursor: pointer; border: 1px solid #536987; border-radius: 8px; padding: 8px 10px;
-    color: #eaf3ff; background: #243650; font-size: 12px;
-  }
-  button:hover { background: #345071; }
-  #roomInfo { margin-top: 12px; padding: 10px; border-radius: 9px; background: #1a2a41; min-height: 52px; }
-  #roomInfo strong { display:block; font-size: 12px; margin-bottom: 3px; }
-  #roomInfo span { font-size: 11px; color: #b7c8de; }
-  .hint { position: fixed; right: 16px; bottom: 14px; z-index: 4; color: #d4e1f4; background: #101b2ccc; border: 1px solid #40516a; border-radius: 10px; padding: 9px 12px; font-size: 11px; }
-  @media(max-width:600px) { .panel { padding: 12px; } .panel p { max-width: 270px; } .hint { left: 16px; right: auto; bottom: 12px; } }
-</style>
-</head>
-<body>
-<canvas id="scene"></canvas>
-<div class="panel">
-  <h1>VIRTUAL OFFICE · THREE.JS</h1>
-  <p>Denah 3D interaktif dengan ruang kerja yang diperlebar, koridor tengah, dan tata letak departemen tetap.</p>
-  <div class="controls">
-    <button id="viewAll">Tampilan awal</button>
-    <button id="topView">Top view</button>
-    <button id="walls">Sembunyikan dinding</button>
-    <button id="labels">Label: ON</button>
-  </div>
-  <div id="roomInfo"><strong>Pilih ruangan</strong><span>Klik salah satu ruangan untuk melihat namanya.</span></div>
-</div>
-<div class="hint">Drag: rotasi · Scroll: zoom · Klik: pilih ruangan</div>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#172235;color:#eaf1fb;font-family:system-ui,Arial}#view{position:fixed;inset:0}
+.panel{position:fixed;z-index:2;left:14px;top:14px;width:min(330px,calc(100vw - 28px));padding:15px;border:1px solid #52647b;border-radius:14px;background:#111d30ed;box-shadow:0 10px 35px #0007}
+h1{font-size:17px;letter-spacing:.1em;margin:0 0 5px}.sub{font-size:11px;color:#aabbd0;line-height:1.5}.buttons{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}button{background:#263951;color:#eef5ff;border:1px solid #52647b;border-radius:8px;padding:8px 10px;font-size:11px}button:hover{background:#2563eb}
+#info{position:fixed;z-index:2;right:14px;bottom:14px;max-width:300px;padding:12px 14px;background:#111d30ed;border:1px solid #52647b;border-radius:12px;font-size:12px;line-height:1.5}#info b{font-size:14px}#loading{position:fixed;inset:0;display:grid;place-items:center;background:#172235;z-index:5}
+</style></head><body><div id="view"></div>
+<div class="panel"><h1>NEO OFFICE AI</h1><div class="sub">PHASE 1 · SINGLE FLOOR · ISOMETRIC BLOCKOUT<br>Solid walls · Click rooms · Drag to orbit · Scroll to zoom</div>
+<div class="buttons"><button id="reset">Reset view</button><button id="walls">Hide walls</button><button id="labels">Hide labels</button></div></div>
+<div id="info"><b>Welcome to Neo OFFICE AI</b><br>Click a room to inspect it. The central corridor is intentionally kept clear.</div><div id="loading">Building Neo OFFICE AI…</div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
-
-const canvas = document.querySelector('#scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color('#b9c7d9');
-scene.fog = new THREE.Fog('#b9c7d9', 45, 95);
-
-const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 200);
-camera.position.set(24, 27, 34);
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 0, 0);
-controls.enableDamping = true;
-controls.maxPolarAngle = Math.PI * 0.48;
-controls.minDistance = 15;
-controls.maxDistance = 70;
-
-scene.add(new THREE.HemisphereLight(0xe8f4ff, 0x65728a, 2.0));
-const sun = new THREE.DirectionalLight(0xfff1d6, 3.0);
-sun.position.set(-12, 28, 18); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -30; sun.shadow.camera.right = 30;
-sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -30;
-scene.add(sun);
-
-const office = new THREE.Group(); scene.add(office);
-const wallGroup = new THREE.Group(); office.add(wallGroup);
-const labelGroup = new THREE.Group(); office.add(labelGroup);
-const clickable = [];
-const roomMeshes = [];
-let showWalls = true, showLabels = true;
-
-const mats = {
-  floor: new THREE.MeshStandardMaterial({ color: '#e7e2d8', roughness: .88 }),
-  corridor: new THREE.MeshStandardMaterial({ color: '#d8dce2', roughness: .85 }),
-  wall: new THREE.MeshStandardMaterial({ color: '#26364b', roughness: .58 }),
-  glass: new THREE.MeshStandardMaterial({ color: '#67c9ef', transparent: true, opacity: .32, roughness: .2, metalness: .25 }),
-  trim: new THREE.MeshStandardMaterial({ color: '#26364b', roughness: .5 }),
-  wood: new THREE.MeshStandardMaterial({ color: '#bd8747', roughness: .72 }),
-  desk: new THREE.MeshStandardMaterial({ color: '#d6a15b', roughness: .7 }),
-  chair: new THREE.MeshStandardMaterial({ color: '#27384f', roughness: .65 }),
-  screen: new THREE.MeshStandardMaterial({ color: '#278bd2', emissive: '#0b3d70', emissiveIntensity: .5 }),
-  plant: new THREE.MeshStandardMaterial({ color: '#39834c', roughness: .8 }),
-  pot: new THREE.MeshStandardMaterial({ color: '#e8e4dc', roughness: .8 }),
-  sofa: new THREE.MeshStandardMaterial({ color: '#d6c8e5', roughness: .9 }),
-  tile: new THREE.MeshStandardMaterial({ color: '#f1eee8', roughness: .95 })
-};
-
-function box(parent, x,y,z, sx,sy,sz, material, cast=true) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz), material);
-  mesh.position.set(x,y,z); mesh.castShadow = cast; mesh.receiveShadow = true; parent.add(mesh);
-  return mesh;
-}
-function floorRect(x,z,w,d,material=mats.floor,name='') {
-  const m = box(office,x,.04,z,w,.12,d,material,false);
-  if(name) { m.userData.roomName=name; clickable.push(m); roomMeshes.push(m); }
-  return m;
-}
-function wall(x,z,w,d,h=1.15,glass=false) {
-  const m=box(wallGroup,x,h/2,z,w,h,d,glass?mats.glass:mats.wall);
-  if(glass) box(wallGroup,x,h+.035,z,w,.08,d,mats.trim);
-  return m;
-}
-function label(text,x,z) {
-  const c=document.createElement('canvas'); c.width=512; c.height=128;
-  const ctx=c.getContext('2d');
-  ctx.fillStyle='rgba(20,31,55,.94)'; ctx.roundRect(8,8,496,112,20); ctx.fill();
-  ctx.strokeStyle='#8eb6d8'; ctx.lineWidth=4; ctx.stroke();
-  ctx.fillStyle='#ffffff'; ctx.font='bold 42px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.fillText(text.toUpperCase(),256,65);
-  const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
-  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false}));
-  sprite.position.set(x,2.5,z); sprite.scale.set(4.4,1.1,1); labelGroup.add(sprite);
-}
-function plant(x,z,scale=1) {
-  const g=new THREE.Group(); g.position.set(x,0,z); office.add(g);
-  const pot=new THREE.Mesh(new THREE.CylinderGeometry(.22*scale,.28*scale,.38*scale,8),mats.pot);
-  pot.position.y=.23*scale; pot.castShadow=true; g.add(pot);
-  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.035*scale,.05*scale,.65*scale,6),mats.wood);
-  stem.position.y=.68*scale; g.add(stem);
-  for(let i=0;i<7;i++){
-    const a=i*Math.PI*2/7;
-    const leaf=new THREE.Mesh(new THREE.SphereGeometry(.23*scale,7,5),mats.plant);
-    leaf.scale.set(.75,1.2,.55); leaf.position.set(Math.cos(a)*.2*scale,.83*scale+Math.sin(i*2)*.08,Math.sin(a)*.2*scale); g.add(leaf);
-  }
-}
-function desk(x,z,rotation=0) {
-  const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=rotation; office.add(g);
-  box(g,0,.58,0,1.9,.14,1.05,mats.desk);
-  for(const dx of [-.78,.78]) for(const dz of [-.38,.38]) box(g,dx,.29,dz,.09,.58,.09,mats.wood);
-  box(g,0,.78,-.22,.55,.38,.08,mats.chair,false);
-  box(g,0,.99,-.15,.42,.035,.035,mats.trim,false);
-  // keyboard and small desk accessories
-  box(g,.03,.67,.17,.4,.025,.16,mats.trim,false);
-  const cup=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.13,8),mats.pot); cup.position.set(.68,.72,.2); g.add(cup);
-  return g;
-}
-function chair(x,z) {
-  const g=new THREE.Group(); g.position.set(x,0,z); office.add(g);
-  box(g,0,.38,0,.48,.16,.48,mats.chair);
-  box(g,0,.68,-.2,.48,.48,.12,mats.chair);
-  box(g,0,.16,0,.08,.3,.08,mats.trim);
-  return g;
-}
-function workstationCluster(cx,cz,rows=2,cols=2,spacingX=2.35,spacingZ=2.55) {
-  const startX=cx-(cols-1)*spacingX/2, startZ=cz-(rows-1)*spacingZ/2;
-  for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){
-    const x=startX+c*spacingX, z=startZ+r*spacingZ;
-    desk(x,z);
-    chair(x,z+.83);
-    // monitor
-    box(office,x,.94,z-.25,.42,.32,.07,mats.screen);
-  }
-}
-function room(name,x,z,w,d,opts={}) {
-  floorRect(x,z,w,d,opts.floor || mats.floor,name);
-  // perimeter walls with open/transparent corridor-facing side
-  const h=opts.wallH || 1.05;
-  wall(x-w/2,z,w,.16,h,true);
-  wall(x+w/2,z,w,.16,h,true);
-  wall(x,z-d/2,.16,d,h,true);
-  wall(x,z+d/2,.16,d,h,true);
-  label(name,x,z-d*.34);
-  if(opts.plants!==false){ plant(x-w/2+.42,z-d/2+.38,.8); plant(x+w/2-.42,z-d/2+.38,.8); }
-  return {x,z,w,d};
-}
-
-// Building proportions: broad wings, wide rooms and generous central corridor.
-const W=34, D=25;
-box(office,0,-.12,0,38,.35,29,new THREE.MeshStandardMaterial({color:'#27364b',roughness:.8}));
-floorRect(0,0,36,27,mats.tile);
-floorRect(0,0,36,4.5,mats.corridor,'Main Corridor');
-
-// Top wing
-const topZ=-8.0, topD=8.2;
-const topRooms=[
-  room('Marketing Dept.',-12.7,topZ,6.0,topD),
-  room('Sales Dept.',-6.0,topZ,6.0,topD),
-  room('Design Dept.',.7,topZ,6.0,topD),
-  room('Operations Dept.',7.4,topZ,6.0,topD),
-  room('Rest Room',13.3,topZ,4.6,topD,{floor:new THREE.MeshStandardMaterial({color:'#e8e0ed'})}),
-];
-topRooms.slice(0,4).forEach(r=>workstationCluster(r.x,r.z+.35,2,2,2.25,2.65));
-plant(11.7,-10.8,1); plant(14.8,-5.4,1);
-box(office,13.3,.35,-7.7,2.1,.65,.9,mats.sofa);
-box(office,13.3,.2,-5.9,1.2,.15,.65,mats.wood);
-
-// Stairs on left side
-floorRect(-17.0,-7.8,2.8,8.5,mats.corridor,'Stairs');
-for(let i=0;i<8;i++) box(office,-17.0,.12+i*.035,-11.2+i*.88,2.15,.18, .72, new THREE.MeshStandardMaterial({color:i%2?'#65758b':'#7d8da3'}));
-label('Stairs Up / Down',-17,-7.6);
-
-// Big meeting room on far right
-room('Big Meeting Room',17.0,-7.7,4.0,9.3,{floor:mats.wood});
-box(office,17,.42,-7.0,1.5,.12,5.0,mats.desk);
-for(let i=0;i<7;i++){
-  chair(15.85,-9.1+i*.7); chair(18.15,-9.1+i*.7);
-}
-box(office,17,1.2,-10.8,2.0,1.1,.12,mats.screen);
-
-// Bottom wing
-const bottomZ=8.0, bottomD=8.1;
-room('Men Toilet',-16.2,bottomZ,3.2,bottomD,{floor:new THREE.MeshStandardMaterial({color:'#c9e2f4'})});
-room('Women Toilet',-12.6,bottomZ,3.6,bottomD,{floor:new THREE.MeshStandardMaterial({color:'#efd5ec'})});
-const bottomRooms=[
-  room('Finance Dept.',-7.5,bottomZ,5.5,bottomD),
-  room('HR Dept.',-1.3,bottomZ,5.5,bottomD),
-  room('IT Dept.',4.9,bottomZ,5.5,bottomD),
-  room('Executive Room',11.4,bottomZ,6.4,bottomD,{floor:new THREE.MeshStandardMaterial({color:'#e3dced'})})
-];
-bottomRooms.slice(0,3).forEach(r=>workstationCluster(r.x,r.z+.6,2,2,2.0,2.7));
-// cubicle-style wash basins and stalls
-for(const x of [-17,-15.4,-13.5,-11.7]) {
-  box(office,x,.45,6.3,.62,.8,.62,new THREE.MeshStandardMaterial({color:'#f8fbff'}));
-  box(office,x,.88,6.3,.68,.08,.68,mats.screen);
-}
-for(let i=0;i<3;i++) box(office,10.0+i*1.35,.32,7.2,.9,.12,.65,mats.sofa);
-box(office,11.5,.5,8.9,2.5,.18,1.1,mats.wood);
-box(office,11.5,.9,8.55,.65,.48,.08,mats.screen);
-
-// Outer and corridor partitions
-wall(0,-12.5,36,.28,1.45,false);
-wall(0,12.5,36,.28,1.45,false);
-wall(-18,0,.28,25,1.45,false);
-wall(18,0,.28,25,1.45,false);
-// corridor edges mostly glass, with visible door gaps
-for(const x of [-15,-9,-2.8,3.4,9.5,14.7]) {
-  wall(x,-3.05,2.0,.12,1.05,true);
-  wall(x,3.05,2.0,.12,1.05,true);
-}
-for(let x=-15;x<=15;x+=3) {
-  // floor tile seams as subtle corridor guides
-  box(office,x,.105,0,.025,.015,4.35,new THREE.MeshStandardMaterial({color:'#c1c9d2'}),false);
-}
-for(const p of [[-16,-11.5],[-9.8,-11.5],[-3,-11.5],[3.7,-11.5],[10.5,-11.5],[15,-11.5],[-16,11],[-10,11],[-7,11],[-1,11],[5,11],[14,11]]) plant(p[0],p[1],.85);
-
-// Decorative exterior platform / perimeter
-const borderMat=new THREE.MeshStandardMaterial({color:'#34465f',roughness:.6});
-box(office,0,-.38,0,38.5,.28,29.5,borderMat,false);
-box(office,0,-.18,0,36.8,.12,27.8,new THREE.MeshStandardMaterial({color:'#d5dce5'}),false);
-// Raise office components slightly over the platform while retaining ground plane
-office.position.y=.42;
-
-// Ground
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:'#9caec1',roughness:1}));
-ground.rotation.x=-Math.PI/2; ground.position.y=-.55; ground.receiveShadow=true; scene.add(ground);
-const grid=new THREE.GridHelper(100,100,'#8294aa','#aab8c8'); grid.position.y=-.53; scene.add(grid);
-
-function setWalls(){ wallGroup.visible=showWalls; }
-document.querySelector('#walls').onclick=()=>{showWalls=!showWalls;setWalls();document.querySelector('#walls').textContent=showWalls?'Sembunyikan dinding':'Tampilkan dinding';};
-document.querySelector('#labels').onclick=()=>{showLabels=!showLabels;labelGroup.visible=showLabels;document.querySelector('#labels').textContent='Label: '+(showLabels?'ON':'OFF');};
-document.querySelector('#viewAll').onclick=()=>{camera.position.set(24,27,34);controls.target.set(0,0,0);controls.update();};
-document.querySelector('#topView').onclick=()=>{camera.position.set(0,43,.1);controls.target.set(0,0,0);controls.update();};
-
-const raycaster=new THREE.Raycaster(), mouse=new THREE.Vector2();
-renderer.domElement.addEventListener('pointerdown',e=>{
-  const rect=renderer.domElement.getBoundingClientRect();
-  mouse.x=((e.clientX-rect.left)/rect.width)*2-1;
-  mouse.y=-((e.clientY-rect.top)/rect.height)*2+1;
-  raycaster.setFromCamera(mouse,camera);
-  const hits=raycaster.intersectObjects(clickable,false);
-  if(hits.length){
-    const name=hits[0].object.userData.roomName;
-    document.querySelector('#roomInfo').innerHTML=`<strong>${name}</strong><span>Ruangan dipilih · Gunakan drag untuk mengitari area kantor.</span>`;
-  }
-});
-function animate(){ requestAnimationFrame(animate); controls.update(); renderer.render(scene,camera); }
-animate();
-addEventListener('resize',()=>{
-  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth,innerHeight);
-});
-</script>
-</body>
-</html>
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+const root=document.querySelector('#view'),scene=new THREE.Scene();scene.background=new THREE.Color(0x172235);
+const camera=new THREE.OrthographicCamera(-24,24,18,-18,.1,200);camera.position.set(36,38,42);camera.lookAt(20,0,12);
+const renderer=new THREE.WebGLRenderer({antialias:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(20,0,12);controls.enableDamping=true;controls.maxPolarAngle=Math.PI/2.08;
+scene.add(new THREE.HemisphereLight(0xe4efff,0x76634f,2));const sun=new THREE.DirectionalLight(0xffe5c4,2.4);sun.position.set(-15,35,20);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+const M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.86}),m={ground:M(0x26364b),base:M(0x48566a),floor:M(0xd8d1c4),corridor:M(0xe8e1d5),wall:M(0xd6d1c8),wood:M(0xa96f3d),wood2:M(0xc38d52),metal:M(0x35465a),chair:M(0x26384e),screen:M(0x29465f),blue:M(0x91bfd8),pink:M(0xd9a8c9),exec:M(0x777087),meeting:M(0xb47b45),white:M(0xf2f0e9),leaf:M(0x4b9b59)};
+const world=new THREE.Group();scene.add(world);const walls=[],labels=[],pickables=[];
+function cube(n,x,y,z,w,h,d,mat,parent=world){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);o.name=n;o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function slab(n,x,z,w,d,mat=m.floor){const o=cube(n,x+w/2,.02,z+d/2,w,.12,d,mat);o.userData.room=n;pickables.push(o);return o}
+function wall(x,z,w,d,h=2.25){const o=cube('wall',x,h/2,z,w,h,d,m.wall);walls.push(o);return o}
+function label(t,x,z){const c=document.createElement('canvas');c.width=512;c.height=128;const q=c.getContext('2d');q.fillStyle='#17283e';q.beginPath();q.roundRect(8,8,496,112,18);q.fill();q.fillStyle='#fff';q.font='bold 43px Arial';q.textAlign='center';q.textBaseline='middle';q.fillText(t,256,66);const tex=new THREE.CanvasTexture(c);tex.magFilter=THREE.NearestFilter;tex.colorSpace=THREE.SRGBColorSpace;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));s.position.set(x,2.8,z);s.scale.set(4.1,1.03,1);world.add(s);labels.push(s)}
+function chair(x,z){cube('chair seat',x,.5,z,.68,.16,.65,m.chair);cube('chair back',x,.84,z+.25,.68,.62,.13,m.chair);cube('chair stem',x,.25,z,.12,.4,.12,m.metal)}
+function desk(x,z){cube('desk',x,.73,z,2,.16,1.12,m.wood2);cube('monitor',x,1.13,z-.28,.72,.55,.1,m.screen);cube('keyboard',x,.84,z+.23,.58,.04,.18,m.metal);chair(x,z+.92)}
+function department(n,x,z,w,d){slab(n,x,z,w,d);for(let rz=0;rz<2;rz++)for(let cx=0;cx<2;cx++)desk(x+1.65+cx*(w-3.3),z+3+rz*3.1);label(n,x+w/2,z+.8)}
+function roomWalls(x,z,w,d,side,doorX){const t=.22,g=1.45,front=side==='south'?z+d:z, a=doorX-g/2,b=doorX+g/2;wall(x+w/2,z,w,t);wall(x,z+d/2,t,d);wall(x+w,z+d/2,t,d);if(a>x)wall((x+a)/2,front,a-x,t);if(x+w>b)wall((b+x+w)/2,front,x+w-b,t)}
+function sofa(x,z){cube('sofa base',x,.38,z,2.25,.42,.9,m.white);cube('sofa back',x,.78,z-.35,2.25,.55,.18,m.white)}
+function plant(x,z){cube('planter',x,.22,z,.55,.44,.55,m.wood);const s=new THREE.Mesh(new THREE.SphereGeometry(.42,5,4),m.leaf);s.position.set(x,.9,z);s.scale.y=.8;world.add(s)}
+// Site + building plinth
+cube('ground',20,-.48,12,49,.5,32,m.ground);cube('foundation',20,-.16,12,41,.25,25,m.base);
+// Main corridor, completely clear
+slab('CENTRAL CORRIDOR',0,10,34,4.2,m.corridor);
+// Upper left stair bay and stair steps
+slab('STAIRS LANDING',0,0,4,10);for(let i=0;i<9;i++)cube('stair step',2,.16+i*.11,1.1+i*.91,2.9,.18,.85,M(0x596b7e));label('STAIRS UP / DOWN',2,8.5);
+// Seven departments
+department('MARKETING DEPT.',4,0,6,10);roomWalls(4,0,6,10,'south',7);
+department('SALES DEPT.',10,0,6,10);roomWalls(10,0,6,10,'south',13);
+department('DESIGN DEPT.',16,0,6,10);roomWalls(16,0,6,10,'south',19);
+department('OPERATIONS DEPT.',22,0,6,10);roomWalls(22,0,6,10,'south',25);
+department('FINANCE DEPT.',6.4,14.2,6,9.8);roomWalls(6.4,14.2,6,9.8,'north',9.4);
+department('HR DEPT.',12.4,14.2,6,9.8);roomWalls(12.4,14.2,6,9.8,'north',15.4);
+department('IT DEPT.',18.4,14.2,6,9.8);roomWalls(18.4,14.2,6,9.8,'north',21.4);
+// Rest lounge upper wing
+slab('REST ROOM',28,0,6,10,M(0xd9d1c4));label('REST ROOM',31,1);sofa(30.5,4);cube('coffee table',31,.48,6.1,1.5,.16,.9,m.wood2);sofa(31,7.7);roomWalls(28,0,6,10,'south',31);
+// Meeting room occupies far-right vertical strip
+slab('BIG MEETING ROOM',34,0,6,24,m.meeting);label('BIG MEETING ROOM',37,1);cube('long conference table',37,.72,12,2.6,.18,13,m.wood2);for(let i=0;i<7;i++){chair(35.25,6.5+i*1.8);chair(38.75,6.5+i*1.8)}cube('presentation screen',37,2,2.1,3.4,1.5,.12,m.screen);
+// Toilets sit below corridor at far left, side by side horizontally, outside stair access
+function toilet(n,x,matFloor){slab(n,x,14.2,3.2,9.8,matFloor);label(n,x+1.6,15);for(let i=0;i<2;i++){cube('sink',x+.8+i*1.5,.55,17,.65,.22,.48,m.white);cube('toilet',x+.8+i*1.5,.38,21,.58,.55,.72,m.white)}roomWalls(x,14.2,3.2,9.8,'north',x+1.6)}
+toilet('MEN TOILET',0,m.blue);toilet('WOMEN TOILET',3.2,m.pink);
+// Large executive room
+slab('EXECUTIVE ROOM',24.4,14.2,9.6,9.8,m.exec);label('EXECUTIVE ROOM',29.2,15);desk(29.2,18.2);sofa(27.4,21.3);sofa(31,21.3);cube('executive coffee table',29.2,.45,22.7,1.8,.16,.8,m.wood2);roomWalls(24.4,14.2,9.6,9.8,'north',29.2);
+// Outer perimeter walls, with open view from above
+wall(20,0,40,.3,2.6);wall(0,12,.3,24,2.6);wall(20,24,40,.3,2.6);wall(40,12,.3,24,2.6);
+// Corridor-facing partitions with door gaps: no solid wall across the hallway
+function partition(x1,x2,z,doors){let cur=x1;for(const c of doors){const a=c-.72,b=c+.72;if(a>cur)wall((cur+a)/2,z,a-cur,.22,2.15);cur=b}if(cur<x2)wall((cur+x2)/2,z,x2-cur,.22,2.15)}
+partition(4,34,10,[7,13,19,25,31]);partition(0,34,14.2,[1.6,4.8,9.4,15.4,21.4,29.2]);
+// Plants are kept inside rooms and at outer corners, never in the corridor
+[[4.5,.7],[9.5,.7],[10.5,.7],[15.5,.7],[16.5,.7],[21.5,.7],[22.5,.7],[27.5,.7],[6.8,23.2],[11.8,23.2],[12.8,23.2],[17.8,23.2],[18.8,23.2],[23.8,23.2],[28.5,15],[32.5,15],[35.2,1],[39,1],[35.2,23],[39,23]].forEach(p=>plant(...p));
+// Room descriptions and click selection
+const descriptions={'MARKETING DEPT.':'Marketing team · designed for 5–7 employees.','SALES DEPT.':'Sales team · designed for 5–7 employees.','DESIGN DEPT.':'Design team · designed for 5–7 employees.','OPERATIONS DEPT.':'Operations team · designed for 5–7 employees.','FINANCE DEPT.':'Finance team · designed for 5–7 employees.','HR DEPT.':'Human Resources · designed for 5–7 employees.','IT DEPT.':'IT team · designed for 5–7 employees.','EXECUTIVE ROOM':'Private executive office with guest seating.','REST ROOM':'Employee break and relaxation lounge.','BIG MEETING ROOM':'Long conference table and presentation screen.','MEN TOILET':'Separate men’s restroom.','WOMEN TOILET':'Separate women’s restroom.','CENTRAL CORRIDOR':'Wide horizontal corridor, kept free of obstacles.','STAIRS LANDING':'Access to the future second floor.'};
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();renderer.domElement.addEventListener('pointerdown',e=>{const r=renderer.domElement.getBoundingClientRect();mouse.x=(e.clientX-r.left)/r.width*2-1;mouse.y=-(e.clientY-r.top)/r.height*2+1;ray.setFromCamera(mouse,camera);const hit=ray.intersectObjects(pickables);if(hit.length){const n=hit[0].object.userData.room;document.querySelector('#info').innerHTML='<b>'+n+'</b><br>'+(descriptions[n]||'Office area.')}}); 
+let showWalls=true,showLabels=true;document.querySelector('#reset').onclick=()=>{camera.position.set(36,38,42);camera.zoom=1;camera.updateProjectionMatrix();controls.target.set(20,0,12)};document.querySelector('#walls').onclick=e=>{showWalls=!showWalls;walls.forEach(o=>o.visible=showWalls);e.target.textContent=showWalls?'Hide walls':'Show walls'};document.querySelector('#labels').onclick=e=>{showLabels=!showLabels;labels.forEach(o=>o.visible=showLabels);e.target.textContent=showLabels?'Hide labels':'Show labels'};
+function resize(){renderer.setSize(innerWidth,innerHeight);const a=innerWidth/innerHeight,h=19;camera.left=-h*a;camera.right=h*a;camera.top=h;camera.bottom=-h;camera.updateProjectionMatrix()}addEventListener('resize',resize);
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();document.querySelector('#loading').remove();
+</script></body></html>
