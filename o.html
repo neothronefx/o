@@ -1,172 +1,291 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pixel Office RPG — Character Studio</title>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Virtual Office — Three.js</title>
 <style>
-:root{--bg:#101827;--panel:#19263a;--panel2:#22334d;--line:#3c5272;--text:#edf4ff;--muted:#a8bad4;--blue:#78aaff;--pink:#ff8db8;--gold:#f5cc75}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 20% 0,#243b5a,#101827 55%);color:var(--text);font:14px/1.45 system-ui,Segoe UI,sans-serif}
-header{padding:22px clamp(16px,4vw,42px) 12px}h1{margin:0;font-size:clamp(22px,4vw,34px);letter-spacing:.3px}header p{margin:6px 0 0;color:var(--muted)}
-main{max-width:1200px;margin:auto;padding:12px clamp(12px,3vw,28px) 36px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(290px,.8fr);gap:16px}
-.panel{background:linear-gradient(160deg,#1c2b42,#162338);border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 35px #0005;overflow:hidden}
-.panel h2{font-size:14px;text-transform:uppercase;letter-spacing:1px;color:#c8d9f5;margin:0;padding:13px 16px;border-bottom:1px solid var(--line);background:#ffffff08}
-.stage-wrap{padding:14px}.stage{position:relative;min-height:430px;border-radius:12px;overflow:hidden;background-color:#b6d4a2;background-image:linear-gradient(45deg,#a8c98f 25%,transparent 25%),linear-gradient(-45deg,#a8c98f 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#a8c98f 75%),linear-gradient(-45deg,transparent 75%,#a8c98f 75%);background-size:36px 36px;background-position:0 0,0 18px,18px -18px,-18px 0}
-canvas{display:block;width:100%;height:430px;image-rendering:pixelated;image-rendering:crisp-edges}
-.bubble{position:absolute;top:22px;left:50%;transform:translateX(-50%);background:#fff;color:#26364b;border:3px solid #26364b;border-radius:12px;padding:8px 12px;font-weight:800;box-shadow:3px 3px 0 #26364b;white-space:nowrap;display:none}
-.bubble:after{content:"";position:absolute;left:50%;bottom:-10px;border-width:9px 8px 0;border-style:solid;border-color:#26364b transparent transparent}
-.caption{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#d8e5f8;padding:10px 2px 0}
-.controls{padding:14px;display:grid;gap:12px}.group{display:grid;gap:7px}.group label,.label{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.7px}
-select,button{font:inherit;color:var(--text);border:1px solid #506888;border-radius:9px;background:#263a56;padding:9px 11px}
-select{width:100%;cursor:pointer}button{cursor:pointer;font-weight:700;transition:.15s}button:hover{filter:brightness(1.18);transform:translateY(-1px)}button.active{background:#426ba4;border-color:#9dc3ff;box-shadow:0 0 0 2px #78aaff33}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:9px}.triple{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
-button.gender-m.active{background:#315d9a}button.gender-f.active{background:#9b4775}
-.actions{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}.actions button{font-size:12px;text-align:left}
-.range-row{display:flex;align-items:center;gap:10px}.range-row input{width:100%}
-.small{font-size:12px;color:var(--muted)}
-footer{max-width:1200px;margin:0 auto;padding:0 28px 28px;color:var(--muted);font-size:12px}
-@media(max-width:800px){main{grid-template-columns:1fr}.stage{min-height:360px}canvas{height:360px}.actions{grid-template-columns:repeat(2,1fr)}}
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; overflow: hidden; background: #101827; font-family: Inter, system-ui, Arial, sans-serif; }
+  #scene { width: 100vw; height: 100vh; display: block; }
+  .panel {
+    position: fixed; z-index: 5; left: 16px; top: 16px; width: min(330px, calc(100vw - 32px));
+    padding: 16px; border: 1px solid #42536d; border-radius: 14px;
+    background: rgba(13, 22, 38, .88); color: #edf4ff; backdrop-filter: blur(12px);
+    box-shadow: 0 12px 36px #0007;
+  }
+  .panel h1 { font-size: 17px; margin: 0 0 5px; letter-spacing: .02em; }
+  .panel p { font-size: 12px; line-height: 1.5; color: #aebed5; margin: 0 0 12px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 7px; }
+  button {
+    cursor: pointer; border: 1px solid #536987; border-radius: 8px; padding: 8px 10px;
+    color: #eaf3ff; background: #243650; font-size: 12px;
+  }
+  button:hover { background: #345071; }
+  #roomInfo { margin-top: 12px; padding: 10px; border-radius: 9px; background: #1a2a41; min-height: 52px; }
+  #roomInfo strong { display:block; font-size: 12px; margin-bottom: 3px; }
+  #roomInfo span { font-size: 11px; color: #b7c8de; }
+  .hint { position: fixed; right: 16px; bottom: 14px; z-index: 4; color: #d4e1f4; background: #101b2ccc; border: 1px solid #40516a; border-radius: 10px; padding: 9px 12px; font-size: 11px; }
+  @media(max-width:600px) { .panel { padding: 12px; } .panel p { max-width: 270px; } .hint { left: 16px; right: auto; bottom: 12px; } }
 </style>
 </head>
 <body>
-<header>
-  <h1>Pixel Office RPG <span style="color:var(--gold)">✦</span> Character Studio</h1>
-  <p>Studio karakter chibi 2D top-down: pilih gender, arah, ekspresi, outfit, dan aktivitas.</p>
-</header>
-<main>
-<section class="panel">
-  <h2>Live character preview</h2>
-  <div class="stage-wrap">
-    <div class="stage">
-      <canvas id="scene" width="480" height="430" aria-label="Pratinjau karakter pixel art"></canvas>
-      <div class="bubble" id="bubble">Halo! 👋</div>
-    </div>
-    <div class="caption"><span id="poseName">Idle · Front view</span><span id="frameName">Frame 1 / 4</span></div>
-  </div>
-</section>
-<section class="panel">
-  <h2>Character customization</h2>
+<canvas id="scene"></canvas>
+<div class="panel">
+  <h1>VIRTUAL OFFICE · THREE.JS</h1>
+  <p>Denah 3D interaktif dengan ruang kerja yang diperlebar, koridor tengah, dan tata letak departemen tetap.</p>
   <div class="controls">
-    <div class="group"><span class="label">Gender</span><div class="row">
-      <button id="male" class="gender-m active">♂ Male</button><button id="female" class="gender-f">♀ Female</button>
-    </div></div>
-    <div class="group"><label for="direction">Direction</label><select id="direction"><option>Front view</option><option>Back view</option><option>Left side view</option><option>Right side view</option></select></div>
-    <div class="group"><label for="expression">Facial expression</label><select id="expression">
-      <option>Happy smiling</option><option>Shocked wide eyes</option><option>Tired sleepy</option><option>Excited starry eyes</option><option>Thinking hand on chin</option><option>Neutral</option>
-    </select></div>
-    <div class="group"><label for="activity">Activity / animation</label><select id="activity">
-      <option>Idle standing</option><option>Typing on laptop</option><option>Meeting at conference table</option><option>Presenting at whiteboard</option><option>Playing table tennis</option><option>Playing console game</option><option>Making espresso</option><option>Eating at dinner table</option><option>Enjoying the park</option><option>Sitting on park bench</option><option>Relaxing on sofa</option><option>Sleeping in bed</option><option>Talking / chatting</option><option>Greeting / waving</option><option>Walking</option><option>Running</option>
-    </select></div>
-    <div class="group"><label for="outfit">Dress / top (5 styles)</label><select id="outfit"><option>White shirt + tie</option><option>Dark business suit</option><option>Blue office shirt</option><option>Beige cardigan</option><option>Black casual jacket</option></select></div>
-    <div class="row">
-      <div class="group"><label for="bottom">Pants / skirt</label><select id="bottom"><option>Charcoal</option><option>Navy</option><option>Beige</option><option>Grey</option><option>Black formal</option></select></div>
-      <div class="group"><label for="shoes">Shoes</label><select id="shoes"><option>Black shoes</option><option>Brown shoes</option><option>White sneakers</option><option>Dark sneakers</option><option>Loafers</option></select></div>
-    </div>
-    <div class="row">
-      <div class="group"><label for="accessory">Accessories</label><select id="accessory"><option>ID card</option><option>Glasses</option><option>Headphones</option><option>Wristwatch</option><option>Hair clip</option></select></div>
-      <div class="group"><label for="hair">Hair style</label><select id="hair"><option>Short tousled</option><option>Neat side part</option><option>Curly</option><option>Long hair</option><option>Ponytail</option></select></div>
-    </div>
-    <div class="group"><span class="label">Chat bubble</span><select id="chat"><option value="">No speech bubble</option><option>Hello!</option><option>Good morning!</option><option>Let's begin!</option><option>Great work!</option><option>Thank you!</option><option>On my way!</option><option>Need a coffee ☕</option></select></div>
-    <div class="group"><span class="label">Animation controls</span><div class="triple">
-      <button id="play" class="active">▶ Play</button><button id="pause">Ⅱ Pause</button><button id="next">Next frame ↻</button>
-    </div><div class="range-row"><span class="small">Speed</span><input id="speed" type="range" min="1" max="10" value="5"><span id="speedVal" class="small">5</span></div></div>
-    <p class="small">Preview ini memakai pixel drawing prosedural agar berjalan tanpa file eksternal. Aset final 64×96 px per frame dapat diekspor/dipotong pada tahap produksi sprite sheet.</p>
+    <button id="viewAll">Tampilan awal</button>
+    <button id="topView">Top view</button>
+    <button id="walls">Sembunyikan dinding</button>
+    <button id="labels">Label: ON</button>
   </div>
-</section>
-</main>
-<footer>Fantasy office-life RPG · Single-file HTML5 Canvas demo · Semua kontrol berjalan secara lokal di browser.</footer>
-<script>
-const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
-ctx.imageSmoothingEnabled=false;
-const $=id=>document.getElementById(id);
-const state={gender:'male',frame:0,playing:true,tick:0};
-const ids=['direction','expression','activity','outfit','bottom','shoes','accessory','hair','chat'];
-function val(id){return $(id).value}
-function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
-function outline(x,y,w,h,c='#202337'){rect(x-2,y-2,w+4, h+4,c)}
-function drawScene(){
- ctx.clearRect(0,0,480,430);
- // floor tiles
- for(let y=0;y<430;y+=36)for(let x=0;x<480;x+=36){rect(x,y,35,35,((x/36+y/36)%2?'#b5d29d':'#c2dda9'));rect(x,y+33,35,2,'#9fbd89')}
- // props by activity
- const a=val('activity');
- if(a.includes('laptop')||a.includes('conference')||a.includes('whiteboard')||a.includes('Eating')||a.includes('espresso')){
-   if(a.includes('whiteboard')){rect(300,55,130,90,'#eee9d7');outline(300,55,130,90,'#765d47');rect(315,72,48,4,'#65a5d8');rect(315,84,88,4,'#e5a95f');rect(315,98,70,4,'#72b58a')}
-   else {rect(75,255,330,22,'#9a633d');rect(75,277,330,9,'#70452d');rect(94,286,12,55,'#68452f');rect(370,286,12,55,'#68452f')}
- }
- if(a.includes('table tennis')){rect(95,235,290,105,'#277b62');outline(95,235,290,105,'#543c2c');rect(237,235,4,105,'#e9f1db');rect(95,284,290,3,'#e9f1db');rect(232,222,8,15,'#e6e8e1')}
- if(a.includes('console')){rect(90,285,300,70,'#50617e');outline(90,285,300,70,'#2a3247');rect(195,210,90,58,'#344258');outline(195,210,90,58,'#202b3e');rect(205,220,70,38,'#87b4c9')}
- if(a.includes('park')||a.includes('bench')){rect(30,80,30,100,'#795439');rect(20,65,50,45,'#448c52');rect(390,75,35,105,'#795439');rect(380,58,55,55,'#4b9859');rect(165,290,150,12,'#99613b');rect(175,302,10,38,'#68472f');rect(295,302,10,38,'#68472f')}
- if(a.includes('sofa')){rect(115,265,250,70,'#647da4');outline(115,265,250,70,'#35445d');rect(125,245,230,35,'#7895bd')}
- if(a.includes('bed')){rect(125,235,230,120,'#a47b61');outline(125,235,230,120,'#624b43');rect(140,250,200,90,'#7d9dc5');rect(145,250,65,35,'#dce7f3')}
- // ground shadow
- ctx.fillStyle='#59704e55';ctx.beginPath();ctx.ellipse(240,337,54,14,0,0,Math.PI*2);ctx.fill();
- drawCharacter(240,180);
- const chat=val('chat');$('bubble').style.display=chat?'block':'none';$('bubble').textContent=chat;
- $('poseName').textContent=a+' · '+val('direction');
- $('frameName').textContent='Frame '+(state.frame+1)+' / 4';
+  <div id="roomInfo"><strong>Pilih ruangan</strong><span>Klik salah satu ruangan untuk melihat namanya.</span></div>
+</div>
+<div class="hint">Drag: rotasi · Scroll: zoom · Klik: pilih ruangan</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+
+const canvas = document.querySelector('#scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#b9c7d9');
+scene.fog = new THREE.Fog('#b9c7d9', 45, 95);
+
+const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 200);
+camera.position.set(24, 27, 34);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0, 0);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.48;
+controls.minDistance = 15;
+controls.maxDistance = 70;
+
+scene.add(new THREE.HemisphereLight(0xe8f4ff, 0x65728a, 2.0));
+const sun = new THREE.DirectionalLight(0xfff1d6, 3.0);
+sun.position.set(-12, 28, 18); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -30; sun.shadow.camera.right = 30;
+sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -30;
+scene.add(sun);
+
+const office = new THREE.Group(); scene.add(office);
+const wallGroup = new THREE.Group(); office.add(wallGroup);
+const labelGroup = new THREE.Group(); office.add(labelGroup);
+const clickable = [];
+const roomMeshes = [];
+let showWalls = true, showLabels = true;
+
+const mats = {
+  floor: new THREE.MeshStandardMaterial({ color: '#e7e2d8', roughness: .88 }),
+  corridor: new THREE.MeshStandardMaterial({ color: '#d8dce2', roughness: .85 }),
+  wall: new THREE.MeshStandardMaterial({ color: '#26364b', roughness: .58 }),
+  glass: new THREE.MeshStandardMaterial({ color: '#67c9ef', transparent: true, opacity: .32, roughness: .2, metalness: .25 }),
+  trim: new THREE.MeshStandardMaterial({ color: '#26364b', roughness: .5 }),
+  wood: new THREE.MeshStandardMaterial({ color: '#bd8747', roughness: .72 }),
+  desk: new THREE.MeshStandardMaterial({ color: '#d6a15b', roughness: .7 }),
+  chair: new THREE.MeshStandardMaterial({ color: '#27384f', roughness: .65 }),
+  screen: new THREE.MeshStandardMaterial({ color: '#278bd2', emissive: '#0b3d70', emissiveIntensity: .5 }),
+  plant: new THREE.MeshStandardMaterial({ color: '#39834c', roughness: .8 }),
+  pot: new THREE.MeshStandardMaterial({ color: '#e8e4dc', roughness: .8 }),
+  sofa: new THREE.MeshStandardMaterial({ color: '#d6c8e5', roughness: .9 }),
+  tile: new THREE.MeshStandardMaterial({ color: '#f1eee8', roughness: .95 })
+};
+
+function box(parent, x,y,z, sx,sy,sz, material, cast=true) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz), material);
+  mesh.position.set(x,y,z); mesh.castShadow = cast; mesh.receiveShadow = true; parent.add(mesh);
+  return mesh;
 }
-function drawCharacter(cx,cy){
- const female=state.gender==='female',dir=val('direction'),back=dir==='Back view',side=dir.includes('side');
- const outfit=val('outfit'),hair=val('hair'),bottom=val('bottom'),shoe=val('shoes'),acc=val('accessory'),expr=val('expression'),act=val('activity');
- const bob=state.playing?Math.sin(state.tick/3)*2:0,step=(act==='Walking'||act==='Running')?Math.sin(state.tick/2)*5:0;
- const x=cx-32+(side&&dir==='Right side view'?4:0),y=cy+bob;
- const tops=['#f4f2e9','#303747','#77a9ce','#c9b69a','#343943'],pants=['#333746','#273c5b','#b8a98f','#747987','#222735'],shoes=['#252631','#69432f','#e9e9e5','#30394b','#4b382f'];
- const top=tops[$('outfit').selectedIndex],leg=pants[$('bottom').selectedIndex],shoeC=shoes[$('shoes').selectedIndex];
- // legs and shoes
- rect(x+17,y+59+step,13,23,leg);rect(x+36,y+59-step,13,23,leg);
- rect(x+13,y+79+step,19,8,shoeC);rect(x+34,y+79-step,20,8,shoeC);
- // torso
- outline(x+13,y+31,42,31);rect(x+13,y+31,42,31,top);
- if(!back){rect(x+30,y+33,7,25,'#d8dce1');rect(x+33,y+35,4,12,'#3d5d8a')}
- else{rect(x+17,y+34,34,23,top==='#f4f2e9'?'#d7d6d0':top)}
- // arms and hands, animated gesture
- let armY=y+38;
- if(act.includes('Typing'))armY=y+45;
- if(act.includes('Greeting'))armY=y+24+(state.frame%2)*-5;
- if(act.includes('Presenting'))armY=y+27;
- rect(x+7,armY,9,23,top);rect(x+52,armY,9,23,top);rect(x+7,armY+19,9,7,'#f0bd9e');rect(x+52,armY+19,9,7,'#f0bd9e');
- // head and hair
- outline(x+13,y-4,42,39);rect(x+13,y-4,42,39,'#f1c5a8');
- if(!back){
-   rect(x+12,y-8,44,15,'#302a35');rect(x+9,y-1,10,18,'#302a35');rect(x+48,y-2,10,17,'#302a35');
-   if(hair==='Long hair'||(female&&hair==='Ponytail')){rect(x+9,y+3,8,38,'#302a35');rect(x+51,y+3,8,38,'#302a35')}
-   if(hair==='Curly'){for(let i=0;i<7;i++)rect(x+10+i*7,y-11+(i%2)*-3,9,10,'#3b303d')}
-   if(hair==='Neat side part'){rect(x+15,y-10,38,9,'#39303b');rect(x+36,y-3,15,8,'#39303b')}
-   if(hair==='Ponytail'){rect(x+51,y+2,12,8,'#39303b');rect(x+59,y+8,7,18,'#39303b')}
-   if(expr==='Happy smiling'){rect(x+23,y+14,5,5,'#30243a');rect(x+41,y+14,5,5,'#30243a');rect(x+31,y+25,10,3,'#a84f5a')}
-   else if(expr==='Shocked wide eyes'){rect(x+22,y+12,7,9,'#28253a');rect(x+40,y+12,7,9,'#28253a');rect(x+32,y+25,7,6,'#a84f5a')}
-   else if(expr==='Tired sleepy'){rect(x+22,y+17,7,2,'#30243a');rect(x+40,y+17,7,2,'#30243a');rect(x+32,y+26,8,2,'#a84f5a')}
-   else if(expr==='Excited starry eyes'){rect(x+21,y+12,9,9,'#f3c85f');rect(x+39,y+12,9,9,'#f3c85f');rect(x+32,y+25,9,3,'#a84f5a')}
-   else{rect(x+23,y+15,5,4,'#30243a');rect(x+41,y+15,5,4,'#30243a');rect(x+33,y+26,7,2,'#a84f5a')}
- }else{rect(x+10,y-8,48,19,'#302a35');rect(x+10,y+4,9,29,'#302a35');rect(x+49,y+4,9,29,'#302a35')}
- // gender-specific skirt option
- if(female){rect(x+14,y+54,40,12,leg)}
- // accessories
- if(acc==='Glasses'&&!back){rect(x+19,y+13,12,7,'#718aa0');rect(x+38,y+13,12,7,'#718aa0');rect(x+31,y+15,7,2,'#34313b')}
- if(acc==='ID card'){rect(x+39,y+48,9,12,'#f0e8d4');rect(x+41,y+51,5,2,'#5d83b0')}
- if(acc==='Headphones'){rect(x+12,y-8,44,5,'#272d3a');rect(x+9,y+1,5,12,'#272d3a');rect(x+54,y+1,5,12,'#272d3a')}
- if(acc==='Wristwatch')rect(x+52,y+52,7,5,'#d6b45e');
- if(acc==='Hair clip'&&female)rect(x+49,y+2,8,4,'#ef84a8');
- // action-specific held items / desk interaction
- if(act.includes('Typing')){rect(x+3,y+65,62,5,'#785238');rect(x+19,y+57,28,10,'#34445d');rect(x+21,y+59,24,5,'#8dbbd1')}
- if(act.includes('table tennis')){rect(x+2,y+37,7,23,'#b6423d');rect(x+1,y+35,10,8,'#d94b43')}
- if(act.includes('espresso')){rect(x+54,y+47,15,17,'#65788a');rect(x+58,y+42,7,6,'#e4e9ee')}
- if(act.includes('Eating')){rect(x+55,y+48,17,4,'#d9d7ce');rect(x+59,y+45,9,4,'#e8b66a')}
- if(act.includes('console')){rect(x+5,y+60,16,7,'#343d55');rect(x+9,y+62,3,3,'#e3e9f0')}
- if(act.includes('Thinking')){rect(x+55,y+18,9,17,'#f1c5a8')}
- if(act.includes('Sleeping')){rect(x+14,y+72,42,8,'#6e8cb4')}
+function floorRect(x,z,w,d,material=mats.floor,name='') {
+  const m = box(office,x,.04,z,w,.12,d,material,false);
+  if(name) { m.userData.roomName=name; clickable.push(m); roomMeshes.push(m); }
+  return m;
 }
-function render(){drawScene()}
-function update(){if(state.playing){state.tick++;if(state.tick%8===0)state.frame=(state.frame+1)%4;render()}requestAnimationFrame(update)}
-$('male').onclick=()=>{state.gender='male';$('male').classList.add('active');$('female').classList.remove('active');render()};
-$('female').onclick=()=>{state.gender='female';$('female').classList.add('active');$('male').classList.remove('active');render()};
-ids.forEach(id=>$(id).addEventListener('change',render));
-$('play').onclick=()=>{state.playing=true;$('play').classList.add('active');$('pause').classList.remove('active')};
-$('pause').onclick=()=>{state.playing=false;$('pause').classList.add('active');$('play').classList.remove('active')};
-$('next').onclick=()=>{state.frame=(state.frame+1)%4;state.tick+=2;render()};
-$('speed').oninput=e=>{$('speedVal').textContent=e.target.value};
-render();update();
+function wall(x,z,w,d,h=1.15,glass=false) {
+  const m=box(wallGroup,x,h/2,z,w,h,d,glass?mats.glass:mats.wall);
+  if(glass) box(wallGroup,x,h+.035,z,w,.08,d,mats.trim);
+  return m;
+}
+function label(text,x,z) {
+  const c=document.createElement('canvas'); c.width=512; c.height=128;
+  const ctx=c.getContext('2d');
+  ctx.fillStyle='rgba(20,31,55,.94)'; ctx.roundRect(8,8,496,112,20); ctx.fill();
+  ctx.strokeStyle='#8eb6d8'; ctx.lineWidth=4; ctx.stroke();
+  ctx.fillStyle='#ffffff'; ctx.font='bold 42px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(text.toUpperCase(),256,65);
+  const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
+  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false}));
+  sprite.position.set(x,2.5,z); sprite.scale.set(4.4,1.1,1); labelGroup.add(sprite);
+}
+function plant(x,z,scale=1) {
+  const g=new THREE.Group(); g.position.set(x,0,z); office.add(g);
+  const pot=new THREE.Mesh(new THREE.CylinderGeometry(.22*scale,.28*scale,.38*scale,8),mats.pot);
+  pot.position.y=.23*scale; pot.castShadow=true; g.add(pot);
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.035*scale,.05*scale,.65*scale,6),mats.wood);
+  stem.position.y=.68*scale; g.add(stem);
+  for(let i=0;i<7;i++){
+    const a=i*Math.PI*2/7;
+    const leaf=new THREE.Mesh(new THREE.SphereGeometry(.23*scale,7,5),mats.plant);
+    leaf.scale.set(.75,1.2,.55); leaf.position.set(Math.cos(a)*.2*scale,.83*scale+Math.sin(i*2)*.08,Math.sin(a)*.2*scale); g.add(leaf);
+  }
+}
+function desk(x,z,rotation=0) {
+  const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=rotation; office.add(g);
+  box(g,0,.58,0,1.9,.14,1.05,mats.desk);
+  for(const dx of [-.78,.78]) for(const dz of [-.38,.38]) box(g,dx,.29,dz,.09,.58,.09,mats.wood);
+  box(g,0,.78,-.22,.55,.38,.08,mats.chair,false);
+  box(g,0,.99,-.15,.42,.035,.035,mats.trim,false);
+  // keyboard and small desk accessories
+  box(g,.03,.67,.17,.4,.025,.16,mats.trim,false);
+  const cup=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.13,8),mats.pot); cup.position.set(.68,.72,.2); g.add(cup);
+  return g;
+}
+function chair(x,z) {
+  const g=new THREE.Group(); g.position.set(x,0,z); office.add(g);
+  box(g,0,.38,0,.48,.16,.48,mats.chair);
+  box(g,0,.68,-.2,.48,.48,.12,mats.chair);
+  box(g,0,.16,0,.08,.3,.08,mats.trim);
+  return g;
+}
+function workstationCluster(cx,cz,rows=2,cols=2,spacingX=2.35,spacingZ=2.55) {
+  const startX=cx-(cols-1)*spacingX/2, startZ=cz-(rows-1)*spacingZ/2;
+  for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){
+    const x=startX+c*spacingX, z=startZ+r*spacingZ;
+    desk(x,z);
+    chair(x,z+.83);
+    // monitor
+    box(office,x,.94,z-.25,.42,.32,.07,mats.screen);
+  }
+}
+function room(name,x,z,w,d,opts={}) {
+  floorRect(x,z,w,d,opts.floor || mats.floor,name);
+  // perimeter walls with open/transparent corridor-facing side
+  const h=opts.wallH || 1.05;
+  wall(x-w/2,z,w,.16,h,true);
+  wall(x+w/2,z,w,.16,h,true);
+  wall(x,z-d/2,.16,d,h,true);
+  wall(x,z+d/2,.16,d,h,true);
+  label(name,x,z-d*.34);
+  if(opts.plants!==false){ plant(x-w/2+.42,z-d/2+.38,.8); plant(x+w/2-.42,z-d/2+.38,.8); }
+  return {x,z,w,d};
+}
+
+// Building proportions: broad wings, wide rooms and generous central corridor.
+const W=34, D=25;
+box(office,0,-.12,0,38,.35,29,new THREE.MeshStandardMaterial({color:'#27364b',roughness:.8}));
+floorRect(0,0,36,27,mats.tile);
+floorRect(0,0,36,4.5,mats.corridor,'Main Corridor');
+
+// Top wing
+const topZ=-8.0, topD=8.2;
+const topRooms=[
+  room('Marketing Dept.',-12.7,topZ,6.0,topD),
+  room('Sales Dept.',-6.0,topZ,6.0,topD),
+  room('Design Dept.',.7,topZ,6.0,topD),
+  room('Operations Dept.',7.4,topZ,6.0,topD),
+  room('Rest Room',13.3,topZ,4.6,topD,{floor:new THREE.MeshStandardMaterial({color:'#e8e0ed'})}),
+];
+topRooms.slice(0,4).forEach(r=>workstationCluster(r.x,r.z+.35,2,2,2.25,2.65));
+plant(11.7,-10.8,1); plant(14.8,-5.4,1);
+box(office,13.3,.35,-7.7,2.1,.65,.9,mats.sofa);
+box(office,13.3,.2,-5.9,1.2,.15,.65,mats.wood);
+
+// Stairs on left side
+floorRect(-17.0,-7.8,2.8,8.5,mats.corridor,'Stairs');
+for(let i=0;i<8;i++) box(office,-17.0,.12+i*.035,-11.2+i*.88,2.15,.18, .72, new THREE.MeshStandardMaterial({color:i%2?'#65758b':'#7d8da3'}));
+label('Stairs Up / Down',-17,-7.6);
+
+// Big meeting room on far right
+room('Big Meeting Room',17.0,-7.7,4.0,9.3,{floor:mats.wood});
+box(office,17,.42,-7.0,1.5,.12,5.0,mats.desk);
+for(let i=0;i<7;i++){
+  chair(15.85,-9.1+i*.7); chair(18.15,-9.1+i*.7);
+}
+box(office,17,1.2,-10.8,2.0,1.1,.12,mats.screen);
+
+// Bottom wing
+const bottomZ=8.0, bottomD=8.1;
+room('Men Toilet',-16.2,bottomZ,3.2,bottomD,{floor:new THREE.MeshStandardMaterial({color:'#c9e2f4'})});
+room('Women Toilet',-12.6,bottomZ,3.6,bottomD,{floor:new THREE.MeshStandardMaterial({color:'#efd5ec'})});
+const bottomRooms=[
+  room('Finance Dept.',-7.5,bottomZ,5.5,bottomD),
+  room('HR Dept.',-1.3,bottomZ,5.5,bottomD),
+  room('IT Dept.',4.9,bottomZ,5.5,bottomD),
+  room('Executive Room',11.4,bottomZ,6.4,bottomD,{floor:new THREE.MeshStandardMaterial({color:'#e3dced'})})
+];
+bottomRooms.slice(0,3).forEach(r=>workstationCluster(r.x,r.z+.6,2,2,2.0,2.7));
+// cubicle-style wash basins and stalls
+for(const x of [-17,-15.4,-13.5,-11.7]) {
+  box(office,x,.45,6.3,.62,.8,.62,new THREE.MeshStandardMaterial({color:'#f8fbff'}));
+  box(office,x,.88,6.3,.68,.08,.68,mats.screen);
+}
+for(let i=0;i<3;i++) box(office,10.0+i*1.35,.32,7.2,.9,.12,.65,mats.sofa);
+box(office,11.5,.5,8.9,2.5,.18,1.1,mats.wood);
+box(office,11.5,.9,8.55,.65,.48,.08,mats.screen);
+
+// Outer and corridor partitions
+wall(0,-12.5,36,.28,1.45,false);
+wall(0,12.5,36,.28,1.45,false);
+wall(-18,0,.28,25,1.45,false);
+wall(18,0,.28,25,1.45,false);
+// corridor edges mostly glass, with visible door gaps
+for(const x of [-15,-9,-2.8,3.4,9.5,14.7]) {
+  wall(x,-3.05,2.0,.12,1.05,true);
+  wall(x,3.05,2.0,.12,1.05,true);
+}
+for(let x=-15;x<=15;x+=3) {
+  // floor tile seams as subtle corridor guides
+  box(office,x,.105,0,.025,.015,4.35,new THREE.MeshStandardMaterial({color:'#c1c9d2'}),false);
+}
+for(const p of [[-16,-11.5],[-9.8,-11.5],[-3,-11.5],[3.7,-11.5],[10.5,-11.5],[15,-11.5],[-16,11],[-10,11],[-7,11],[-1,11],[5,11],[14,11]]) plant(p[0],p[1],.85);
+
+// Decorative exterior platform / perimeter
+const borderMat=new THREE.MeshStandardMaterial({color:'#34465f',roughness:.6});
+box(office,0,-.38,0,38.5,.28,29.5,borderMat,false);
+box(office,0,-.18,0,36.8,.12,27.8,new THREE.MeshStandardMaterial({color:'#d5dce5'}),false);
+// Raise office components slightly over the platform while retaining ground plane
+office.position.y=.42;
+
+// Ground
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:'#9caec1',roughness:1}));
+ground.rotation.x=-Math.PI/2; ground.position.y=-.55; ground.receiveShadow=true; scene.add(ground);
+const grid=new THREE.GridHelper(100,100,'#8294aa','#aab8c8'); grid.position.y=-.53; scene.add(grid);
+
+function setWalls(){ wallGroup.visible=showWalls; }
+document.querySelector('#walls').onclick=()=>{showWalls=!showWalls;setWalls();document.querySelector('#walls').textContent=showWalls?'Sembunyikan dinding':'Tampilkan dinding';};
+document.querySelector('#labels').onclick=()=>{showLabels=!showLabels;labelGroup.visible=showLabels;document.querySelector('#labels').textContent='Label: '+(showLabels?'ON':'OFF');};
+document.querySelector('#viewAll').onclick=()=>{camera.position.set(24,27,34);controls.target.set(0,0,0);controls.update();};
+document.querySelector('#topView').onclick=()=>{camera.position.set(0,43,.1);controls.target.set(0,0,0);controls.update();};
+
+const raycaster=new THREE.Raycaster(), mouse=new THREE.Vector2();
+renderer.domElement.addEventListener('pointerdown',e=>{
+  const rect=renderer.domElement.getBoundingClientRect();
+  mouse.x=((e.clientX-rect.left)/rect.width)*2-1;
+  mouse.y=-((e.clientY-rect.top)/rect.height)*2+1;
+  raycaster.setFromCamera(mouse,camera);
+  const hits=raycaster.intersectObjects(clickable,false);
+  if(hits.length){
+    const name=hits[0].object.userData.roomName;
+    document.querySelector('#roomInfo').innerHTML=`<strong>${name}</strong><span>Ruangan dipilih · Gunakan drag untuk mengitari area kantor.</span>`;
+  }
+});
+function animate(){ requestAnimationFrame(animate); controls.update(); renderer.render(scene,camera); }
+animate();
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
 </script>
 </body>
 </html>
